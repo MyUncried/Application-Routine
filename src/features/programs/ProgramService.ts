@@ -1029,7 +1029,8 @@ export class ProgramService {
     }
     // Test 764 : routines supprimées ou terminées dans le brouillon (Hermann, 26/12/2026 : commencée — terminée à la date du jour, sans
     // détacher ; jamais commencée — supprimée). [Écrites après l'enregistrement, hors transaction — remplacé par la refonte A.]
-    for (const routineId of edit.remove ?? []) await planning.deleteRoutine(routineId, { endOn: this.today() });
+    // Hermann, 02/01/2027 : séances replanifiées de la routine retirées avec elle (non faites), exécutées conservées (`withReplacements`).
+    for (const routineId of edit.remove ?? []) await planning.deleteRoutine(routineId, { endOn: this.today(), withReplacements: true });
     // Routine supprimée : ses paliers partent en cascade, hors du dépôt des paliers — relus.
     if ((edit.remove ?? []).length > 0) scope.levelCache?.forgetAll();
     // D-713 : créneaux par palier recalculés dans le calendrier enregistré (Par phase : dates de passage connues).
@@ -1216,7 +1217,7 @@ export class ProgramService {
     // la date du jour, sans la détacher ; créneaux à venir retirés ; elle reste sur la frise avec ses seules séances réalisées, qui
     // comptent dans le tableau de bord (D-717). Routine jamais commencée : suppression réelle, inchangée. [Routine commencée qui
     // quitte le programme — remplacé le 26/12/2026 ; barre entière jusqu'à la fin de sa répétition — remplacé.]
-    return this.deps.planning.deleteRoutine(routineId, { endOn: this.today() });
+    return this.deps.planning.deleteRoutine(routineId, { endOn: this.today(), withReplacements: true });
   }
 
   /** D-549 : glisser une routine à gauche la retire du programme sans la supprimer. Lot 1 : rappels rafraîchis. */

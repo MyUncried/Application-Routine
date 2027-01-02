@@ -1198,7 +1198,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setRevealed(null);
     // Hermann, 26/12/2026 : routine commencée (au moins une séance réalisée) — « Terminer la routine ? Ses séances réalisées
     // restent dans le programme. » ; jamais commencée : confirmation de suppression inchangée.
-    const started = startedOn.has(routine.id);
+    // Hermann, 02/01/2027 : une séance replanifiée exécutée (D-721) garde la routine d'origine — terminée, pas supprimée.
+    const started = startedOn.has(routine.id) || listed.some((item) => item.replacesSlot?.routineId === routine.id && startedOn.has(item.id));
     const title = started ? t.endRoutineTitle : fillTemplate(t.deleteRoutineTitle, { name: routine.name });
     const message = started ? t.endRoutineMessage : t.deleteRoutineMessage;
     const action = started ? t.endRoutine : t.deleteRoutine;

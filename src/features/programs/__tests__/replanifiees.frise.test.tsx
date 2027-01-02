@@ -8,6 +8,7 @@ import { routineOccurrences, withExpiry } from "@/domain/planning/occurrences";
 import { computeProgramCalendar } from "@/domain/programs/programCalendar";
 import { normalizeCalendarSetting, type CalendarVersion } from "@/domain/programs/ProgramStructure";
 import { ProgramPlan } from "@/features/programs/ProgramPlan";
+import { buildDescriptivePlan } from "@/features/programs/planDescription";
 import { buildProgramPlan, friseRows } from "@/features/programs/programPlanModel";
 import type { SessionCatalogueProjection } from "@/features/sessions/sessionCatalogueProjection";
 import { colors } from "@/shared/ui/tokens";
@@ -83,10 +84,32 @@ describe("frise : séances replanifiées sur la ligne de leur routine d'origine"
     expect(rows[1]!.marks.some((mark) => mark.replanned === true)).toBe(false);
   });
 
-  it("routine d'origine absente du programme : la routine ponctuelle garde sa ligne", () => {
-    const rows = friseRows(plan([other, replacement("rp1", "2026-11-12")]).routines);
-    expect(rows.map((routine) => routine.routineId)).toEqual(["x1", "rp1"]);
-    expect(rows[1]!.marks.some((mark) => mark.replanned === true)).toBe(false);
+  // [« Routine d'origine absente du programme : la routine ponctuelle garde sa ligne » — remplacé le 02/01/2027 (Hermann : « Plus de
+  // ligne à part pour une séance replanifiée »).]
+  it("routine d'origine absente du programme : plus de ligne à part, ni point, ni décompte", () => {
+    const alone = plan([other, replacement("rp1", "2026-11-12")]);
+    expect(friseRows(alone.routines).map((routine) => routine.routineId)).toEqual(["x1"]);
+    expect(alone.count(START, END).planned).toBe(alone.count(START, END, "x1").planned);
+  });
+
+  it("nombre de séances (Hermann, 02/01/2027) : la replanifiée compte à la place de la manquée ; supprimée, la manquée recompte", () => {
+    const without = plan([base, other]);
+    const single = plan([base, other, replacement("rp1", "2026-11-12")]);
+    // Frise : total et ligne de la routine d'origine inchangés (une seule séance pour le créneau du 9).
+    expect(single.count(START, END).planned).toBe(without.count(START, END).planned);
+    expect(single.count(START, END, "o1").planned).toBe(without.count(START, END, "o1").planned);
+    // La séance manquée reste affichée, marquée remplacée ; la replanifiée est comptée à son jour.
+    const missed = single.routines[0]!.marks.find((mark) => mark.day === "2026-11-09");
+    expect(missed).toMatchObject({ state: "LATE", replaced: true });
+    expect(single.count("2026-11-09", "2026-11-09", "o1").planned).toBe(0);
+    expect(single.count("2026-11-12", "2026-11-12", "o1").planned).toBe(2);
+    // Liste : même décompte par semaine.
+    const setting = { periodMode: "ROLLING" as const };
+    const sessions = (model: typeof single) => buildDescriptivePlan(model, () => [], setting).weeks.map((week) => week.sessions);
+    // Semaine du 9 : la manquée (lundi 9) remplacée par la replanifiée (jeudi 12).
+    expect(sessions(single)).toEqual(sessions(without));
+    // Séance replanifiée supprimée (routine ponctuelle disparue) : la manquée recompte.
+    expect(without.routines[0]!.marks.find((mark) => mark.day === "2026-11-09")?.replaced).toBeUndefined();
   });
 
   it("écran : pas de ligne à part, point bleu au jour replanifié, point gris du même jour remplacé", () => {

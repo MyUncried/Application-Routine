@@ -137,7 +137,8 @@ export function buildDescriptivePlan(model: ProgramPlanModel, resolve: SessionVo
   const ranges = calendarWeeks ? calendarWeekRanges(model) : planWeeks(model);
   const marks = model.routines
     .flatMap((routine) => routine.marks)
-    .filter((mark) => mark.state !== "DELETED")
+    // D-721 (Hermann, 02/01/2027) : séance manquée remplacée par une séance replanifiée — comptée une seule fois (la replanifiée).
+    .filter((mark) => mark.state !== "DELETED" && mark.replaced !== true)
     // Tri stable par jour : à jour égal, l'ordre des routines.
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   const weeks: DescriptiveWeek[] = [];

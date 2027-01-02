@@ -42,6 +42,11 @@ export type PlanMark = {
   readonly realSeconds: number | null;
   /** Frise : séance replanifiée (D-721) reportée sur la ligne de sa routine d'origine (Hermann, 02/01/2027). */
   readonly replanned?: true;
+  /**
+   * Séance manquée remplacée par une séance replanifiée non supprimée (D-721 ; Hermann, 02/01/2027, classe B : « compter la séance
+   * replanifiée À LA PLACE de la séance manquée — une seule séance pour le créneau ») : affichée, jamais comptée (frise, liste).
+   */
+  readonly replaced?: true;
 };
 
 export type DurationNature = "EXACT" | "ESTIMATED" | "LOWER_BOUND";
@@ -202,8 +207,9 @@ function periodStarts(calendar: ProgramCalendar, versions: readonly CalendarVers
 
 /**
  * Lignes de la frise (Hermann, 02/01/2027, classe B) : une routine ponctuelle de replanification (D-721) n'a plus de ligne ; ses
- * séances rejoignent les marques de la routine d'origine (créneau remplacé), marquées `replanned` (point bleu). Routine d'origine
- * absente du programme : la routine ponctuelle garde sa ligne.
+ * séances rejoignent les marques de la routine d'origine (créneau remplacé), marquées `replanned` (point bleu). [Routine d'origine
+ * absente du programme : la routine ponctuelle garde sa ligne — remplacé le 02/01/2027 (Hermann : « Plus de ligne à part pour une
+ * séance replanifiée ») : une routine ponctuelle dont l'origine n'est pas dans le programme est écartée du plan (`buildProgramPlan`).]
  */
 export function friseRows(routines: readonly PlanRoutine[]): readonly PlanRoutine[] {
   const ids = new Set(routines.map((routine) => routine.routineId));
@@ -259,6 +265,8 @@ export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
     executionOf.set(`${execution.link.routineId}|${execution.link.occurrenceKey}|${execution.link.rank}`, execution);
   }
   const marksOf = new Map<string, PlanMark[]>();
+  // D-721 : créneau (routine, créneau d'origine, séance) de chaque marque — séance manquée remplacée reconnue ci-dessous.
+  const slotOf = new Map<PlanMark, string>();
   for (const groups of byDay.values()) {
     for (const group of groups) {
       if (group.routineId === null || !routineIds.has(group.routineId)) continue;
@@ -274,7 +282,7 @@ export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
             ? Math.max(0, Math.round((new Date(execution.endedAt).getTime() - new Date(execution.startedAt).getTime()) / 1000))
             : null;
         const list = marksOf.get(group.routineId) ?? [];
-        list.push({
+        const mark: PlanMark = {
           key: card.key,
           routineId: group.routineId,
           // Une séance exécutée apparaît à sa date réelle (Agenda, D-553), bornée au programme.
@@ -285,7 +293,9 @@ export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
           plannedSeconds: seconds,
           nature,
           realSeconds,
-        });
+        };
+        list.push(mark);
+        if (card.sessionId !== null) slotOf.set(mark, `${group.routineId}|${occurrence.key}|${card.sessionId}`);
         marksOf.set(group.routineId, list);
       }
     }
@@ -293,7 +303,29 @@ export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
 
   // D-711 : jours des phases allégées du programme (calendrier affiché, brouillon compris).
   const lightDays = deloadDays(input.calendar, deloadPhaseIds(input.versions));
-  const routines: PlanRoutine[] = input.routines.map((routine) => {
+  // Hermann, 02/01/2027 (classe B) : « Plus de ligne à part pour une séance replanifiée » — routine ponctuelle (D-721) dont la routine
+  // d'origine n'est pas dans le programme : ni ligne, ni marque, ni décompte.
+  const shownRoutines = input.routines.filter(
+    (routine) => routine.replacesSlot === undefined || routine.replacesSlot.routineId === routine.id || routineIds.has(routine.replacesSlot.routineId),
+  );
+  // Hermann, 02/01/2027 (classe B, D-721) : « compter la séance replanifiée À LA PLACE de la séance manquée — une seule séance pour le
+  // créneau, qu'elle soit à venir ou réalisée […]. Si la séance replanifiée est supprimée, la manquée est de nouveau comptée. »
+  const replacedSlots = new Set<string>();
+  for (const routine of shownRoutines) {
+    const slot = routine.replacesSlot;
+    if (slot === undefined || slot.routineId === routine.id) continue;
+    if ((marksOf.get(routine.id) ?? []).some((mark) => mark.state !== "DELETED")) replacedSlots.add(`${slot.routineId}|${slot.occurrenceKey}|${slot.sessionId}`);
+  }
+  if (replacedSlots.size > 0)
+    for (const [routineId, list] of marksOf)
+      marksOf.set(
+        routineId,
+        list.map((mark) => {
+          const slot = slotOf.get(mark);
+          return slot !== undefined && replacedSlots.has(slot) && mark.state !== "DELETED" ? { ...mark, replaced: true } : mark;
+        }),
+      );
+  const routines: PlanRoutine[] = shownRoutines.map((routine) => {
     const own = routineEnd(routine);
     // Recette du 16/12/2026, points 101 et 104 (vidéos de Hermann : routine liée au début et à la fin de B, A allongée en fin fixe — la
     // barre ne bouge qu'après enregistrement) : la barre s'étendait aux séances à venir de la routine enregistrée. Routine recalculée :
@@ -328,8 +360,11 @@ export function buildProgramPlan(input: ProgramPlanInput): ProgramPlanModel {
   });
 
   const count = (from: LocalDate, to: LocalDate, routineId?: string): PlanCount => {
-    const marks = routines.filter((routine) => routineId === undefined || routine.routineId === routineId).flatMap((routine) => routine.marks);
-    const counted = marks.filter((mark) => mark.day >= from && mark.day <= to && mark.state !== "DELETED");
+    // Routine donnée : ses séances replanifiées comprises (elles sont sur sa ligne, `friseRows`) ; séance manquée remplacée : non comptée.
+    const marks = routines
+      .filter((routine) => routineId === undefined || routine.routineId === routineId || routine.replacesRoutineId === routineId)
+      .flatMap((routine) => routine.marks);
+    const counted = marks.filter((mark) => mark.day >= from && mark.day <= to && mark.state !== "DELETED" && mark.replaced !== true);
     const done = counted.filter((mark) => mark.state === "COMPLETED");
     return {
       planned: counted.length,

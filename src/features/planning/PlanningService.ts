@@ -1106,13 +1106,30 @@ export class PlanningService {
    * D-537 (Journal) : sans occurrence commencée, la Routine est supprimée avec ses occurrences ; sinon ses occurrences non
    * commencées sont supprimées et elle est archivée, ses occurrences commencées restant dans l'historique.
    */
-  async deleteRoutine(routineId: string, options?: { readonly endOn?: LocalDate }): Promise<boolean> {
+  async deleteRoutine(routineId: string, options?: { readonly endOn?: LocalDate; readonly withReplacements?: boolean }): Promise<boolean> {
     const stored = await this.deps.repository.get(routineId);
     if (stored === null) return false;
     const routine = await this.frozen(stored);
     const isStarted = await this.startedTest();
     const occurrences = routineOccurrences(routine, isStarted);
-    if (!occurrences.some((occurrence) => occurrence.started)) return this.written(await this.deps.repository.delete(routineId));
+    /*
+     * Hermann, 02/01/2027 (classe B ; routine d'origine retirée du programme, `withReplacements`) : « les séances exécutées restent
+     * (initiales ou replanifiées) ; toutes les séances à venir disparaissent, séances replanifiées non faites comprises. Frise : la ligne
+     * de la routine reste s'il y a au moins une séance exécutée, sur la période de ces séances […] ; sinon la ligne et tous ses points
+     * disparaissent. » Routines ponctuelles qui remplacent un de ses créneaux (D-721) : même règle ; une séance replanifiée exécutée
+     * garde la routine d'origine (terminée, pas supprimée) ; la routine se termine à sa dernière séance exécutée.
+     */
+    let lastStarted: LocalDate | null = null;
+    for (const occurrence of occurrences) if (occurrence.started && (lastStarted === null || occurrence.date > lastStarted)) lastStarted = occurrence.date;
+    if (options?.withReplacements === true) {
+      const replacing = (await this.deps.repository.list()).filter((item) => item.id !== routineId && item.replacesSlot?.routineId === routineId);
+      for (const item of replacing) {
+        for (const occurrence of routineOccurrences(await this.frozen(item), isStarted))
+          if (occurrence.started && (lastStarted === null || occurrence.date > lastStarted)) lastStarted = occurrence.date;
+        await this.deleteRoutine(item.id, options);
+      }
+    }
+    if (lastStarted === null) return this.written(await this.deps.repository.delete(routineId));
     // D-540 (20/11/2026) : plus d'archivage — les créneaux non commencés (expirés compris) sont retirés ; la routine, sans créneau
     // à venir ni rattrapable, est terminée (état calculé). [D-537 : routine archivée (`archivedAt`) — remplacé.]
     // D-568 : suppression de la routine depuis le Journal — sans trace (les traces non commencées sont retirées aussi).
@@ -1120,7 +1137,9 @@ export class PlanningService {
     const at = this.deps.now().toISOString();
     // Hermann, 26/12/2026 (routine commencée supprimée depuis un programme, `endOn`) : terminée à la date du jour, sans détacher —
     // répétition arrêtée à cette date, échéance de fin oubliée (elle ne la recalcule plus).
-    const endOn = options?.endOn;
+    // Hermann, 02/01/2027 : retirée du programme — terminée à sa dernière séance exécutée (« sur la période de ces séances »).
+    // [Terminée à la date du jour (Hermann, 26/12/2026) — remplacé pour le retrait d'un programme.]
+    const endOn = options?.withReplacements === true && options.endOn !== undefined ? lastStarted : options?.endOn;
     const ended =
       endOn !== undefined && routine.repetition !== null && (routine.repetition.end.kind !== "UNTIL" || routine.repetition.end.date > endOn)
         ? { repetition: { ...routine.repetition, end: { kind: "UNTIL" as const, date: endOn } }, endMilestone: null }
