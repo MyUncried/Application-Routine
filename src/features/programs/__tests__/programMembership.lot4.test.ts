@@ -110,8 +110,7 @@ async function launch(routineId: string, occurrenceKey: string, executionId: str
 const attachAdjusted = async (program: Program, routineId: string) => {
   const result = await programs.commitEdit({
     programId: program.id,
-    draft: { name: program.name, objective: program.objective ?? "", startDate: program.startDate, endDate: program.endDate, painTracking: program.painTracking },
-    detach: [],
+    draft: { name: program.name, objective: program.objective ?? "", startDate: program.startDate, endDate: program.endDate, painTracking: program.painTracking },
     attach: [routineId],
     adjust: true,
     fingerprint: null,

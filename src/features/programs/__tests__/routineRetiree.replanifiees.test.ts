@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import { EVERY_TIME, type RoutineDraft } from "@/domain/planning/Routine";
 import type { OccurrenceExecution } from "@/domain/planning/occurrenceExecutions";
 import { DEFAULT_PHASE_THEME } from "@/domain/programs/phaseThemes";
-import { draftFromProgram } from "@/domain/programs/Program";
 import { PlanningService } from "@/features/planning/PlanningService";
 import { createRoutineBeforeStart } from "@/features/planning/testing/createRoutineBeforeStart";
 import { ProgramService } from "@/features/programs/ProgramService";
@@ -16,8 +15,8 @@ import { NodeSqliteDatabase } from "@/infrastructure/database/testing/NodeSqlite
  * Routine d'origine retirée du programme (Hermann, 02/01/2027, classe B) : « les séances exécutées restent (initiales ou replanifiées) ;
  * toutes les séances à venir disparaissent, séances replanifiées non faites comprises. Frise : la ligne de la routine reste s'il y a au
  * moins une séance exécutée, sur la période de ces séances, avec leurs points ; sinon la ligne et tous ses points disparaissent. »
- * Réponses du même jour : « 1. « Retirer » : même traitement que « Supprimer / Terminer » […] 2. […] Routine retirée : elle s'arrête à la
- * date du retrait. » Base SQLite réelle. Une suite verte ne remplace pas la recette sur iPhone.
+ * Réponse du même jour : « Routine retirée : elle s'arrête à la date du retrait. » « Retirer » supprimé le même jour (Hermann, remplace
+ * D-549) : seuls « Supprimer » et « Terminer » restent. Base SQLite réelle. Une suite verte ne remplace pas la recette sur iPhone.
  */
 
 const at = (day: number, hours: number, minutes = 0) => new Date(2030, 7, day, hours, minutes);
@@ -128,45 +127,5 @@ describe("Routine d'origine retirée du programme : séances replanifiées (Herm
     const ended = await planning.getRoutine(originId);
     expect(ended?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-14" });
     expect(await planning.getRoutine(replanId)).not.toBeNull();
-  });
-
-  const retire = async (routineId: string) => {
-    const program = await new SqliteProgramRepository(database).get("p1");
-    const saved = await programs.commitEdit({ programId: "p1", draft: draftFromProgram(program!), detach: [routineId], attach: [], adjust: false, fingerprint: null });
-    expect(saved.status).toBe("SAVED");
-  };
-
-  it("« Retirer » sans séance faite : la routine quitte le programme, ses séances replanifiées non faites disparaissent", async () => {
-    const originId = await origin();
-    now = at(7, 12);
-    const replanId = await replanned(originId, "2030-08-16");
-    now = at(14, 12);
-    await retire(originId);
-    expect((await planning.getRoutine(originId))?.programId ?? null).toBeNull();
-    expect(await planning.getRoutine(replanId)).toBeNull();
-  });
-
-  it("« Retirer » avec une séance faite : comme « Terminer » — dans le programme, terminée à la date du retrait, replanifiée non faite supprimée", async () => {
-    const originId = await origin();
-    now = at(7, 12);
-    const replanId = await replanned(originId, "2030-08-16");
-    linked = [execution(originId, "2030-08-05T08:00", 5)];
-    now = at(14, 12);
-    await retire(originId);
-    const kept = await planning.getRoutine(originId);
-    expect(kept?.programId).toBe("p1");
-    expect(kept?.startDate).toBe("2030-08-05");
-    expect(kept?.repetition?.end).toEqual({ kind: "UNTIL", date: "2030-08-14" });
-    expect(await planning.getRoutine(replanId)).toBeNull();
-  });
-
-  it("D-549 : « Retirer » par glissement, même règle", async () => {
-    const originId = await origin();
-    now = at(7, 12);
-    const replanId = await replanned(originId, "2030-08-16");
-    now = at(14, 12);
-    await programs.detachRoutine(originId);
-    expect((await planning.getRoutine(originId))?.programId ?? null).toBeNull();
-    expect(await planning.getRoutine(replanId)).toBeNull();
   });
 });

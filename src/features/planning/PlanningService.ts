@@ -1103,26 +1103,6 @@ export class PlanningService {
   }
 
   /**
-   * Hermann, 02/01/2027 (classe B, D-721 ; réponse 1 : « « Retirer » : même traitement que « Supprimer / Terminer » — supprimer les séances
-   * replanifiées non faites de la routine ; les séances faites (initiales ou replanifiées) restent ») : la routine a-t-elle au moins une
-   * séance faite (commencée), elle ou une routine ponctuelle qui remplace un de ses créneaux ?
-   */
-  async hasStartedSlot(routineId: string): Promise<boolean> {
-    const isStarted = await this.startedTest();
-    for (const routine of await this.deps.repository.list()) {
-      if (routine.id !== routineId && routine.replacesSlot?.routineId !== routineId) continue;
-      if (routineOccurrences(await this.frozen(routine), isStarted).some((occurrence) => occurrence.started)) return true;
-    }
-    return false;
-  }
-
-  /** Hermann, 02/01/2027 (réponse 1) : séances replanifiées non faites de la routine supprimées (D-540, règle du Journal). */
-  async deleteReplacements(routineId: string, endOn: LocalDate): Promise<void> {
-    const replacing = (await this.deps.repository.list()).filter((item) => item.id !== routineId && item.replacesSlot?.routineId === routineId);
-    for (const item of replacing) await this.deleteRoutine(item.id, { endOn });
-  }
-
-  /**
    * D-537 (Journal) : sans occurrence commencée, la Routine est supprimée avec ses occurrences ; sinon ses occurrences non
    * commencées sont supprimées et elle est archivée, ses occurrences commencées restant dans l'historique.
    */

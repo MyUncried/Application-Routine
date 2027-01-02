@@ -12,13 +12,28 @@ Classe B (évolution validée). Ligne d'intégration `integration/fortime-progra
 « 1. « Retirer » : même traitement que « Supprimer / Terminer » — supprimer les séances replanifiées non faites de la routine ; les séances faites (initiales ou replanifiées) restent. Frise : la ligne reste s'il y a au moins une séance faite, sinon elle disparaît avec ses points.
 2. Ligne de frise d'une routine retirée, supprimée, terminée ou arrivée à sa fin : elle commence à la date de début de la routine (pas à la première séance faite). Routine retirée : elle s'arrête à la date du retrait. Aucune distinction supplémentaire à faire entre routine retirée et routine arrivée à sa fin pour le début de la ligne. »
 
+## Suppression de « Retirer » (Hermann, 02/01/2027, remplace D-549)
+
+« Routine d'un programme — suppression de « Retirer » (Hermann, 02/01/2027, remplace D-549 « retire sans supprimer »). Classe B.
+Une routine de programme a des dates bornées au programme : elle n'a pas de sens hors de lui.
+1. Balayage d'une routine dans « Modifier le programme » : une seule action.
+   - Routine jamais commencée → bouton « Supprimer » ; fenêtre « Supprimer la routine <nom> ? », message « Ses créneaux à venir sont supprimés. », Annuler · Supprimer.
+   - Routine commencée (au moins une séance faite, séance replanifiée faite comprise) → bouton « Terminer » (même libellé que la fenêtre) ; fenêtre « Terminer la routine ? », message « Ses séances réalisées restent dans le programme. », Annuler · Terminer.
+2. Effet : arrêt à la date du jour ; séances à venir supprimées, séances replanifiées non faites comprises ; séances faites conservées. Frise : ligne de la date de début de la routine à la date de l'arrêt s'il y a au moins une séance faite, sinon plus de ligne.
+3. Supprimer l'action « Retirer » (bouton, accessibilité, chemin de détachement dans ProgramService) et la logique de scission envisagée. « Rattacher une routine existante » est inchangé.
+Recette iPhone : routine jamais commencée → Supprimer ; routine commencée → Terminer, ses séances faites restent sur la frise.
+Pas de test de migration, pas de contrôle du rendu. »
+
+[La réponse 1 ci-dessus (« Retirer » : même traitement que « Supprimer / Terminer ») est remplacée par cette décision.]
+
 ## Règles appliquées
 
 - Plan du programme (`programPlanModel.buildProgramPlan`) : la séance manquée d'un créneau remplacé par une séance replanifiée non supprimée est marquée `replaced` — toujours affichée, jamais comptée (décompte de la frise : phase, routine ; liste : séances par semaine et volumes, `planDescription`). La séance replanifiée est comptée à son jour, y compris dans le décompte de sa routine d'origine. Séance replanifiée supprimée (routine ponctuelle supprimée ou séance « Supprimée ») : la manquée recompte.
 - Tableau de bord / adhérence : inchangé — `periodItemsOf` comptait déjà la replanifiée à la place du créneau (D-721).
 - « Supprimer » / « Terminer » une routine depuis le programme (`ProgramService.deleteRoutine`, `commitEdit.remove` → `PlanningService.deleteRoutine(…, { withReplacements })`) : les routines ponctuelles qui remplacent un de ses créneaux suivent la même règle (non faites : supprimées ; exécutées : conservées). La routine se termine à la date du retrait (date du jour, réponse 2) [terminée à sa dernière séance exécutée (commit 02b51a697) — remplacé le même jour]. Sans aucune séance exécutée : supprimée, avec ses séances replanifiées. Une séance replanifiée exécutée suffit à garder la routine d'origine ; la confirmation est alors « Terminer la routine ? ».
 - Frise : plus de ligne à part pour une séance replanifiée ; une routine ponctuelle dont la routine d'origine n'est pas dans le programme est écartée du plan (ni ligne, ni point, ni décompte) [« la routine ponctuelle garde sa ligne » (02/01/2027, commit cea4a4f2a) — remplacé].
-- « Retirer » (réponse 1 ; `commitEdit.detach`, `ProgramService.detachRoutine`) : routine avec au moins une séance faite (initiale ou replanifiée) — même traitement que « Terminer » : elle reste dans le programme, terminée à la date du retrait, séances à venir et replanifiées non faites supprimées ; ses séances faites restent affichées et comptées sur la frise. Sans séance faite : la routine quitte le programme (D-549, elle garde ses créneaux hors du programme) ; ses séances replanifiées non faites sont supprimées ; plus de ligne ni de points. [Routine retirée toujours détachée, séances faites comprises — remplacé.] Conséquence : une routine commencée retirée ne continue plus hors du programme.
+- [« Retirer » traité comme « Terminer » ou détaché (réponse 1, commit d330270b7) — remplacé le 02/01/2027 : « Retirer » supprimé.] Balayage de la carte de la routine : une seule action, « Supprimer » (jamais commencée) ou « Terminer » (commencée, séance replanifiée faite comprise), avec les fenêtres de Hermann ; enregistrement par « Enregistrer » (`commitEdit.remove`). Champ `detach` de `ProgramEdit` et son chemin de détachement retirés. « Rattacher une routine existante » inchangé.
+- `ProgramService.detachRoutine` reste pour Planifier seulement (programme de la routine changé pour « Aucun », `PlanningScreen`) : comportement d'origine, non cité par la décision.
 - Début de la ligne (réponse 2) : date de début de la routine dans tous les cas — inchangé par ce lot (`buildProgramPlan`, `barStart`).
 - Journal / Planning (suppression hors programme) : inchangés.
 
@@ -28,4 +43,4 @@ Aucun (les deux points ont reçu une réponse de Hermann le 02/01/2027, ci-dessu
 
 ## Synchronisation documentaire
 
-Classe B. Registre ch. 07, D-721 : deux puces ajoutées (texte de Hermann), formulations remplacées annotées — patch `registre-replanifiees.patch`, **préparé, non appliqué** (source sur `docs/programmes-paliers-reconciliation-20261210`), `git apply --cached --check` OK sur un index temporaire.
+Classe B. Registre ch. 07 (D-721, D-549) et contrats d'écran (ch. 13) : déjà mis à jour sur `docs/programmes-paliers-reconciliation-20261210` par l'autre session (commits 44d22f7fb et 153b92d67, D-549 marqué remplacé) — le patch `registre-replanifiees.patch` préparé ici est devenu sans objet (il ne s'applique plus) et a été retiré. Reste `programme-catalogue-retirer.patch` (spécification « Programme — catalogue, création, configuration », ligne « glisser une routine vers la gauche la retire du programme sans la supprimer » annotée remplacée) : **préparé, non appliqué**, `git apply --cached --check` OK sur un index temporaire.

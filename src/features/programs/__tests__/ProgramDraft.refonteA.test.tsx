@@ -359,8 +359,7 @@ describe("Refonte A — brouillon du programme", () => {
     const { programs } = services();
     const saved = await programs.commitEdit({
       programId: null,
-      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [],
       adjust: false,
       fingerprint: null,
@@ -388,8 +387,7 @@ describe("Refonte A — brouillon du programme", () => {
     const { programs } = services();
     const saved = await programs.commitEdit({
       programId: null,
-      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [],
       adjust: false,
       fingerprint: null,
@@ -472,8 +470,7 @@ describe("Refonte A — brouillon du programme", () => {
     const { programs, levels } = services();
     const saved = await programs.commitEdit({
       programId: null,
-      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [],
       adjust: false,
       fingerprint: null,
@@ -528,8 +525,7 @@ describe("Refonte A — brouillon du programme", () => {
     const { programs, levels } = services();
     const saved = await programs.commitEdit({
       programId: null,
-      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [],
       adjust: false,
       fingerprint: null,
@@ -586,8 +582,7 @@ describe("Refonte A — brouillon du programme", () => {
     const { programs, levels } = services();
     const saved = await programs.commitEdit({
       programId: null,
-      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [],
       adjust: false,
       fingerprint: null,

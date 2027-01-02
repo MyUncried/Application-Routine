@@ -181,13 +181,14 @@ describe("création, rattachement et cartes du catalogue", () => {
     const saved = await programs.commitEdit({
       programId: program.id,
       draft: { name: program.name, objective: "", startDate: program.startDate, endDate: program.endDate, painTracking: program.painTracking },
-      detach: [taken],
       attach: [free],
       adjust: true,
       fingerprint: null,
     });
-    expect(saved.status === "SAVED" && saved.removed).toBe(3);
-    expect((await planning.getRoutine(taken))?.programId).toBeUndefined();
+    // « Prise » reste dans le programme (« Retirer » supprimé le 02/01/2027) : ses 3 créneaux hors période sont retirés aussi.
+    expect(saved.status === "SAVED" && saved.removed).toBe(6);
+    // [« Retirer » dans la même coche (`detach`) — supprimé le 02/01/2027 (Hermann).]
+    expect((await planning.getRoutine(taken))?.programId).toBe(program.id);
     expect((await planning.getRoutine(free))?.programId).toBe(program.id);
     const after = await planning.periodSlotCountsFor([(await planning.getRoutine(free))!], "2030-08-01", "2030-08-20");
     expect(after.get(free)).toEqual({ inside: 3, outside: 0, before: 0, unstartedInside: 5 });

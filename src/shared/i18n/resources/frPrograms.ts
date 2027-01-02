@@ -452,16 +452,14 @@ export const programs = {
     /** Hermann, 21/11/2026, point 1 : « + Planifier une séance » (D-449). */
     plan: "+ Planifier une séance",
     attach: "Rattacher une routine existante",
-    detach: "Retirer",
-    detachAccessibility: "Retirer {name} du programme",
-    /** Recette du lot 2 (11/12/2026, B24) : confirmation de « Retirer ». [Message « La routine et ses créneaux restent dans le
-     * Journal. » — retiré le 12/12/2026 (Hermann : « retirer le sous-titre »).] */
-    detachTitle: "Retirer « {name} » du programme ?",
-    detachCancel: "Annuler",
+    /** [« Retirer » (bouton, accessibilité, fenêtre « Retirer « {name} » du programme ? ») — supprimé le 02/01/2027 (Hermann, remplace
+     * D-549).] Annulation des fenêtres Supprimer et Terminer. */
+    routineActionCancel: "Annuler",
     /** Hermann, 19/12/2026 (autres constats, c) : supprimer la routine depuis l'écran du programme. */
     deleteRoutine: "Supprimer",
     deleteRoutineTitle: "Supprimer la routine {name} ?",
-    deleteRoutineMessage: "Ses créneaux à venir sont supprimés. Les séances réalisées sont conservées.",
+    // Hermann, 02/01/2027 : « message « Ses créneaux à venir sont supprimés. » ». [« … Les séances réalisées sont conservées. » — remplacé.]
+    deleteRoutineMessage: "Ses créneaux à venir sont supprimés.",
     // Hermann, 26/12/2026 : routine commencée.
     endRoutine: "Terminer",
     endRoutineTitle: "Terminer la routine ?",

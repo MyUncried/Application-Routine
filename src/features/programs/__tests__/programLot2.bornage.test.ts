@@ -119,7 +119,7 @@ async function setup(programPatch: Partial<ProgramDraft> = {}, routinePatch: Par
 
 /** Coche de la modale : période du brouillon, routines du programme ajustées (confirmation donnée). */
 async function save(programId: string, patch: Partial<ProgramDraft>, attach: readonly string[] = []) {
-  const result = await programs.commitEdit({ programId, draft: programDraft(patch), detach: [], attach, adjust: true, fingerprint: null });
+  const result = await programs.commitEdit({ programId, draft: programDraft(patch), attach, adjust: true, fingerprint: null });
   if (result.status !== "SAVED") throw new Error(result.status);
   return result;
 }
@@ -172,9 +172,11 @@ describe("échéances du programme (D-698 ; remplace les bornes liées D-635)", 
     expect((await planning.getRoutine(routineId))?.startDate).toBe("2030-08-15");
   });
 
+  // [Détachement par « Retirer » (`commitEdit.detach`) — supprimé le 02/01/2027 (Hermann) ; reste le programme changé pour « Aucun » dans
+  // Planifier (`detachRoutine`).]
   it("détachement : les échéances deviennent des dates (date calculée gardée)", async () => {
-    const { program, routineId } = await setup({}, END);
-    await programs.commitEdit({ programId: program.id, draft: programDraft(), detach: [routineId], attach: [], adjust: false, fingerprint: null });
+    const { routineId } = await setup({}, END);
+    await programs.detachRoutine(routineId);
     const routine = await planning.getRoutine(routineId);
     expect(routine?.programId ?? null).toBeNull();
     expect(routine?.endMilestone ?? null).toBeNull();

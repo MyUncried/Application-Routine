@@ -103,7 +103,7 @@ export type SaveProgramResult =
 export type ProgramEdit = {
   readonly programId: string | null;
   readonly draft: ProgramDraft;
-  readonly detach: readonly string[];
+  /* [`detach` : routines retirées du programme (« Retirer », D-549) — supprimé le 02/01/2027 (Hermann).] */
   readonly attach: readonly string[];
   /** Retrait confirmé des créneaux à venir hors période ; `false` (enregistrement sans confirmation) : bornes liées suivies seulement. */
   readonly adjust: boolean;
@@ -652,12 +652,12 @@ export class ProgramService {
   }
 
   async createProgram(draft: ProgramDraft): Promise<SaveProgramResult> {
-    const result = await this.commitEdit({ programId: null, draft, detach: [], attach: [], adjust: false, fingerprint: null });
+    const result = await this.commitEdit({ programId: null, draft, attach: [], adjust: false, fingerprint: null });
     return result.status === "SAVED" ? { status: "SAVED", program: result.program } : result;
   }
 
   async updateProgram(programId: string, draft: ProgramDraft): Promise<SaveProgramResult> {
-    const result = await this.commitEdit({ programId, draft, detach: [], attach: [], adjust: false, fingerprint: null });
+    const result = await this.commitEdit({ programId, draft, attach: [], adjust: false, fingerprint: null });
     return result.status === "SAVED" ? { status: "SAVED", program: result.program } : result;
   }
 
@@ -775,7 +775,7 @@ export class ProgramService {
       await this.exclusive(() =>
         transaction(async (raw) => {
           const scope = this.scopeOf(raw);
-          const touched = [...edit.attach, ...edit.detach, ...(edit.remove ?? []), ...(edit.routines ?? []).map((change) => change.routineId)];
+          const touched = [...edit.attach, ...(edit.remove ?? []), ...(edit.routines ?? []).map((change) => change.routineId)];
           const before = edit.programId === null ? null : await this.stateKey(scope, edit.programId, touched);
           const applied = await this.applyEdit(scope, edit, false);
           if (applied === null) throw new DraftRollback(null);
@@ -969,21 +969,9 @@ export class ProgramService {
       if (saved.status !== "SAVED") throw new Error(`Routine du programme non enregistrée (${saved.status}).`);
     }
     let removed = 0;
-    // Hermann, 02/01/2027 (classe B, D-721 ; réponse 1) : « « Retirer » : même traitement que « Supprimer / Terminer » — supprimer les
-    // séances replanifiées non faites de la routine ; les séances faites (initiales ou replanifiées) restent. Frise : la ligne reste s'il y
-    // a au moins une séance faite, sinon elle disparaît avec ses points. » Routine avec une séance faite : terminée à la date du retrait,
-    // dans le programme (comme « Terminer », plus bas) ; sans séance faite : détachée, ses séances replanifiées non faites supprimées.
-    // [Routine retirée toujours détachée, séances faites comprises (D-549) — remplacé.]
-    const retiredStarted = new Set<string>();
-    for (const routineId of edit.detach) {
-      if (attached.has(routineId)) continue;
-      if (await planning.hasStartedSlot(routineId)) {
-        retiredStarted.add(routineId);
-        continue;
-      }
-      await planning.deleteReplacements(routineId, this.today());
-      await programs.setRoutineProgram(routineId, null);
-    }
+    // Hermann, 02/01/2027 (classe B, remplace D-549) : « Supprimer l'action « Retirer » (bouton, accessibilité, chemin de détachement
+    // dans ProgramService) ». [Routines retirées détachées ici (`edit.detach`), puis « Retirer » traité comme « Terminer » (commit
+    // d330270b7) — remplacés.]
     // Lot 2 (D-635) : bornes liées suivies (B09, B12), puis créneaux à venir hors période retirés (« Ajuster les dates », B05,
     // B10, B11, A-E3) ; passé et occurrences commencées intacts (B17, B18). Les routines rattachées ici ont déjà leurs dates.
     const before = stored === null ? null : { start: stored.startDate, end: stored.endDate };
@@ -1044,9 +1032,9 @@ export class ProgramService {
     // Test 764 : routines supprimées ou terminées dans le brouillon (Hermann, 26/12/2026 : commencée — terminée à la date du jour, sans
     // détacher ; jamais commencée — supprimée). [Écrites après l'enregistrement, hors transaction — remplacé par la refonte A.]
     // Hermann, 02/01/2027 : séances replanifiées de la routine retirées avec elle (non faites), exécutées conservées (`withReplacements`).
-    for (const routineId of [...(edit.remove ?? []), ...retiredStarted]) await planning.deleteRoutine(routineId, { endOn: this.today(), withReplacements: true });
+    for (const routineId of edit.remove ?? []) await planning.deleteRoutine(routineId, { endOn: this.today(), withReplacements: true });
     // Routine supprimée : ses paliers partent en cascade, hors du dépôt des paliers — relus.
-    if ((edit.remove ?? []).length > 0 || retiredStarted.size > 0) scope.levelCache?.forgetAll();
+    if ((edit.remove ?? []).length > 0) scope.levelCache?.forgetAll();
     // D-713 : créneaux par palier recalculés dans le calendrier enregistré (Par phase : dates de passage connues).
     const finalIds = (await planning.listRoutines()).filter((routine) => routine.programId === program.id).map((routine) => routine.id);
     if (finalIds.length > 0) await levelService?.refreshSchedules(finalIds, at);
@@ -1234,16 +1222,13 @@ export class ProgramService {
     return this.deps.planning.deleteRoutine(routineId, { endOn: this.today(), withReplacements: true });
   }
 
-  /** D-549 : glisser une routine à gauche la retire du programme sans la supprimer. Lot 1 : rappels rafraîchis. */
+  /**
+   * Planifier : programme de la routine changé pour « Aucun » (`PlanningScreen`). [D-549 : glisser une routine à gauche la retire du
+   * programme sans la supprimer — « Retirer » supprimé le 02/01/2027 (Hermann).] Lot 1 : rappels rafraîchis.
+   */
   async detachRoutine(routineId: string): Promise<void> {
     // Lot 5 : passages consolidés avant le détachement (À la transition de phase devient Manuel, A10).
     await this.consolidateLevels([routineId], undefined, this.stamp());
-    // Hermann, 02/01/2027 (réponse 1) : « Retirer » comme « Supprimer / Terminer » — avec une séance faite, terminée dans le programme.
-    if (await this.deps.planning.hasStartedSlot(routineId)) {
-      await this.deps.planning.deleteRoutine(routineId, { endOn: this.today(), withReplacements: true });
-      return;
-    }
-    await this.deps.planning.deleteReplacements(routineId, this.today());
     await this.deps.repository.setRoutineProgram(routineId, null);
     await this.deps.planning.refreshReminders();
   }

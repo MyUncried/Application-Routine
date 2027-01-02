@@ -507,7 +507,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/planning", params: { programId: program.id } });
   });
 
-  it("configuration : « Modifier le programme » ; Début, Durée, Fin ; « Enregistrer » grisé tant que rien ne change (A-E1) ; carte de la routine (frise au jour) ; glisser retire après confirmation", async () => {
+  it("configuration : « Modifier le programme » ; Début, Durée, Fin ; « Enregistrer » grisé tant que rien ne change (A-E1) ; carte de la routine (frise au jour)", async () => {
     const program = await createProgram();
     const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
@@ -522,27 +522,10 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     openRoutineCard(created.routine.id);
     expect(screen.getByTestId("program-routine-card")).toBeTruthy();
     expect(saveButton().props.accessibilityState).toMatchObject({ disabled: true });
-    fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
-    await flush();
-    expect(screen.getByText("Retirer « Routine du soir » du programme ?")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("program-detach-cancel"));
-    await flush();
-    expect(screen.getByTestId("program-routine-card")).toBeTruthy();
-    fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
-    await flush();
-    fireEvent.press(screen.getByTestId("program-detach-confirm"));
-    await flush();
-    // p4-croix : le retrait n'est écrit qu'à l'enregistrement ; il rend « Enregistrer » actif.
-    expect(screen.queryByTestId("program-routine-card")).toBeNull();
-    expect(screen.queryByTestId(`program-plan-routine-${created.routine.id}`)).toBeNull();
-    expect((await planning.getRoutine(created.routine.id))?.programId).toBe(program.id);
-    expect(saveButton().props.accessibilityState).toMatchObject({ disabled: false });
-    fireEvent.press(saveButton());
-    await flush();
-    expect((await planning.getRoutine(created.routine.id))?.programId).toBeUndefined();
+    // [Glisser : « Retirer » après confirmation — supprimé le 02/01/2027 (Hermann, remplace D-549).]
   });
 
-  it("Hermann, 19/12/2026 (autres constats, c) : glisser la carte de la routine — « Supprimer » rouge après « Retirer » ; confirmation native ; suppression écrite par « Enregistrer » (test 764, 26/12/2026)", async () => {
+  it("Hermann, 19/12/2026 (autres constats, c) : glisser la carte de la routine — une seule action, « Supprimer » rouge (Hermann, 02/01/2027 : « Retirer » supprimé) ; confirmation native ; suppression écrite par « Enregistrer » (test 764, 26/12/2026)", async () => {
     const program = await createProgram();
     const created = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (created.status !== "SAVED") throw new Error(created.status);
@@ -551,8 +534,8 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await runFocus();
     openRoutineCard(created.routine.id);
     const actions = screen.UNSAFE_root.findAll((node) => node.props.testID === "program-routine-card-swipe" && Array.isArray(node.props.actions))[0]!.props.actions as { key: string; label: string; backgroundColor: string }[];
-    expect(actions.map((action) => [action.key, action.label])).toEqual([["detach", "Retirer"], ["delete", "Supprimer"]]);
-    expect(actions[1]!.backgroundColor).toBe(colors.danger);
+    expect(actions.map((action) => [action.key, action.label])).toEqual([["delete", "Supprimer"]]);
+    expect(actions[0]!.backgroundColor).toBe(colors.danger);
     let answer = 1;
     const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((_options, callback) => callback(answer));
     // Toucher en dehors (annulation de la feuille) : rien n'est supprimé.
@@ -560,7 +543,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await flush();
     expect(sheet.mock.calls[0]![0]).toMatchObject({
       title: "Supprimer la routine Routine du soir ?",
-      message: "Ses créneaux à venir sont supprimés. Les séances réalisées sont conservées.",
+      message: "Ses créneaux à venir sont supprimés.",
       options: ["Supprimer", "Annuler"],
       destructiveButtonIndex: 0,
       cancelButtonIndex: 1,
@@ -615,6 +598,9 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await flush();
     await runFocus();
     openRoutineCard(created.routine.id);
+    // Hermann, 02/01/2027 : routine commencée — une seule action, bouton « Terminer » (même libellé que la fenêtre).
+    const actions = screen.UNSAFE_root.findAll((node) => node.props.testID === "program-routine-card-swipe" && Array.isArray(node.props.actions))[0]!.props.actions as { key: string; label: string }[];
+    expect(actions.map((action) => action.label)).toEqual(["Terminer"]);
     const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation((_options, callback) => callback(0));
     fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "delete" } });
     await flush();
@@ -634,7 +620,7 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     planData.mockRestore();
   });
 
-  it("p4-croix : la croix annule tout — retrait non écrit, routine planifiée depuis l'écran jamais créée (D-716, 26/12/2026)", async () => {
+  it("p4-croix : la croix annule tout — routine planifiée depuis l'écran jamais créée (D-716, 26/12/2026)", async () => {
     const program = await createProgram();
     const kept = await createRoutineBeforeStart(planning, { ...routineDraft(), programId: program.id });
     if (kept.status !== "SAVED") throw new Error(kept.status);
@@ -642,7 +628,6 @@ describe("CE-PROG-02-C — créer ou configurer un programme (lot 3)", () => {
     await flush();
     await runFocus();
     openRoutineCard(kept.routine.id);
-    fireEvent(screen.getByTestId("program-routine-card-swipe-card"), "accessibilityAction", { nativeEvent: { actionName: "detach" } });
     // D-727 : le bouton « + » revient quand la routine est désélectionnée.
     if (screen.queryByTestId("program-routine-card") !== null) fireEvent.press(screen.getByTestId(`program-plan-routine-${kept.routine.id}`));
     openMenu();

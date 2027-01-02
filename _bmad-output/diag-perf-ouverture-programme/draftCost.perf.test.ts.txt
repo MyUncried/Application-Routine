@@ -113,7 +113,7 @@ async function scenario(member: number, others: number) {
   const saved = await s.programs.commitEdit({
     programId: null,
     draft: { name: "Prépa", objective: "", startDate: START, endDate: END, painTracking: false, endFixed: false },
-    detach: [], attach: [], adjust: false, fingerprint: null, setting,
+    attach: [], adjust: false, fingerprint: null, setting,
   });
   if (saved.status !== "SAVED") throw new Error(saved.status);
   for (let i = 0; i < member; i += 1) {
@@ -129,7 +129,7 @@ async function scenario(member: number, others: number) {
   const edit: ProgramEdit = {
     programId: saved.program.id,
     draft: { name: "Prépa", objective: "", startDate: START, endDate: END, painTracking: false, endFixed: false },
-    detach: [], attach: [], routines: [], remove: [], adjust: true, fingerprint: null, setting,
+    attach: [], routines: [], remove: [], adjust: true, fingerprint: null, setting,
   };
   return { s, edit, raw };
 }

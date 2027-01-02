@@ -1373,7 +1373,7 @@ describe("D-719 — routine sans palier d'un programme en cycles : semaine allé
     const levels = new RoutineLevelService({ levels: new SqliteRoutineLevelRepository(database), transaction: sqliteLevelTransaction(database), routine: (id) => routines.get(id), calendarVersions: (id) => programRepository.calendarVersions(id), occurrenceExecutions: async () => linked });
     const programs = new RealProgramService({ repository: programRepository, planning, transaction: sqliteProgramTransaction(database), levels, newId: () => `p-${++ids}`, now: () => new Date(2030, 7, 1, 8, 0) });
     const setting = deloadSetting(newProgramSetting(28), 3, 3, { load: (n) => `Charge ${n}`, deload: (n) => `Allégée ${n}` }, (index) => `ph${index}`);
-    const saved = await programs.commitEdit({ programId: null, draft: { name: "Force", objective: "", startDate: MONDAY, endDate: addDays(MONDAY, 83), painTracking: false, endFixed: false }, detach: [], attach: [], adjust: false, fingerprint: null, setting });
+    const saved = await programs.commitEdit({ programId: null, draft: { name: "Force", objective: "", startDate: MONDAY, endDate: addDays(MONDAY, 83), painTracking: false, endFixed: false }, attach: [], adjust: false, fingerprint: null, setting });
     if (saved.status !== "SAVED") throw new Error(saved.status);
     const routine = await plan({ entries: [entry(created.id)], programId: saved.program.id, deload: [{ from: MONDAY, mode: 50 }], repetition: { unit: "DAY", every: 1, weekdays: [], end: { kind: "UNTIL", date: addDays(MONDAY, 27) } } });
     const day = addDays(MONDAY, 21);

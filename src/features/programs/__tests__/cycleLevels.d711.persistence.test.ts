@@ -62,8 +62,7 @@ function build() {
 async function cycleProgram(services: ReturnType<typeof build>) {
   const saved = await services.programs.commitEdit({
     programId: null,
-    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-    detach: [],
+    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
     attach: [],
     adjust: false,
     fingerprint: null,
@@ -165,8 +164,7 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     // Coche du programme : réglage enregistré ; paliers conservés et présents sur la frise (P1, P2, P3).
     const saved = await services.programs.commitEdit({
       programId: program.id,
-      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [],
       adjust: false,
       fingerprint: null,
@@ -236,8 +234,7 @@ describe("D-711 — paliers d'une routine d'un programme en cycles", () => {
     const commit = (value: CalendarSetting, endDate: string) =>
       services.programs.commitEdit({
         programId: program.id,
-        draft: { name: "Force", objective: "", startDate: START, endDate, painTracking: false, endFixed: false },
-        detach: [],
+        draft: { name: "Force", objective: "", startDate: START, endDate, painTracking: false, endFixed: false },
         attach: [],
         adjust: false,
         fingerprint: null,
@@ -291,8 +288,7 @@ describe("recette du 25/12/2026 (M) — routine existante rattachée à un progr
     if (short.status !== "SAVED") throw new Error("routine");
     const saved = await services.programs.commitEdit({
       programId: program.id,
-      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [short.routine.id],
       adjust: false,
       fingerprint: null,
@@ -317,8 +313,7 @@ describe("recette du 25/12/2026 (M) — routine existante rattachée à un progr
     clock = new Date(2030, 8, 5, 12, 0);
     const saved = await services.programs.commitEdit({
       programId: program.id,
-      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [later.routine.id, running.routine.id],
       adjust: false,
       fingerprint: null,

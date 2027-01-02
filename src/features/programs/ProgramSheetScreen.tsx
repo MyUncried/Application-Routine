@@ -292,7 +292,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // Routines rattachées enregistrées ; retraits et rattachements de la modale, écrits à la coche (p4-croix).
   const [routines, setRoutines] = useState<readonly Routine[]>(opening?.entry.routines ?? EMPTY_ROUTINES);
   const [attaching, setAttaching] = useState<readonly AttachedRoutine[]>([]);
-  const [detaching, setDetaching] = useState<ReadonlySet<string>>(() => new Set());
   /*
    * Recette du 26/12/2026, test 764 (Hermann : « Après la suppression ou la terminaison d'une routine, le bouton enregistrer n'apparaît
    * pas. Appuyer sur la croix Annuler n'annule pas la suppression ou la terminaison. ») : routines supprimées ou terminées dans le
@@ -437,9 +436,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   // Recette du 12/12/2026 : largeur imposée aux calendriers de la carte de la période (largeur intérieure du panneau de la modale).
   const calendarWidth = usePeriodCalendarWidth();
   const [shortening, setShortening] = useState<Shortening | null>(null);
-  // Recette du lot 2 (11/12/2026, B24, Hermann : « Il faut un message de confirmation ») : routine dont « Retirer » attend la
-  // confirmation. [Glisser puis la coche, sans fenêtre — remplacé.]
-  const [detachAsked, setDetachAsked] = useState<{ readonly id: string; readonly name: string } | null>(null);
+  // [Recette du lot 2 (11/12/2026, B24) : confirmation de « Retirer » — action supprimée le 02/01/2027 (Hermann : « suppression de
+  // « Retirer » », remplace D-549).]
   // Lot 2b (B09, B12, B15) : collisions créées par l'extension de la période, présentées à la coche.
   const [periodCollisions, setPeriodCollisions] = useState<{ readonly view: CollisionView; readonly adjustment: Shortening } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -571,7 +569,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       return undefined;
     }
     let cancelled = false;
-    const kept = routines.filter((routine) => !detaching.has(routine.id)).map((routine) => routine.id);
+    const kept = routines.map((routine) => routine.id);
     const reconfirmed = attaching.filter((item) => item.period.start !== draftStart || item.period.end !== draftEnd).map((item) => item.routine.id);
     programs.periodAdjustment([...kept, ...reconfirmed], { start: stored.startDate, end: stored.endDate }, { start: draftStart, end: draftEnd }).then(
       (adjustment) => {
@@ -584,7 +582,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     return () => {
       cancelled = true;
     };
-  }, [programs, pickerOpen, periodCheck, stored, draftStart, draftEnd, duration, routines, detaching, attaching]);
+  }, [programs, pickerOpen, periodCheck, stored, draftStart, draftEnd, duration, routines, attaching]);
 
   // Chargement : configuration (programme existant). [Ou copie (Dupliquer, décision de Hermann du 21/11/2026) — remplacé par D-696.]
   useEffect(() => {
@@ -724,7 +722,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             programId: stored?.id ?? null,
             // Nom vide (enregistrement refusé) : le brouillon reste calculé avec le nom enregistré.
             draft: draft.name.trim() === "" ? { ...draft, name: stored?.name || "—" } : draft,
-            detach: [...detaching],
             attach: attaching.map((item) => item.routine.id),
             routines: [...routineChanges.values()],
             remove: [...deleting],
@@ -732,7 +729,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             fingerprint: null,
             ...(setting === null ? {} : { setting }),
           },
-    [draft, stored, detaching, attaching, routineChanges, deleting, setting],
+    [draft, stored, attaching, routineChanges, deleting, setting],
   );
   /*
    * Performance des listes (règle permanente, décision de Hermann du 27/12/2026 ; audit F01) : jamais deux fois le même calcul — une
@@ -746,7 +743,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
   const edited =
     draft !== null &&
     (attaching.length > 0 ||
-      detaching.size > 0 ||
       deleting.size > 0 ||
       // D-716 (26/12/2026) : routine planifiée, modifiée ou rattachée dans le brouillon, paliers compris.
       routineChanges.size > 0 ||
@@ -928,7 +924,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     // semaines allégées ») : un programme en cycles créé par « + » est enregistré avec ses phases (charges et allégées). Enregistré sans
     // elles, ses créneaux étaient générés sans les semaines allégées jusqu'à la coche (D-711, « Pause : aucun créneau »).
     if (stored === null && setting !== null && isCycleSetting(setting)) {
-      const created = await programs.commitEdit({ programId: null, draft, detach: [], attach: [], adjust: false, fingerprint: null, setting });
+      const created = await programs.commitEdit({ programId: null, draft, attach: [], adjust: false, fingerprint: null, setting });
       if (created.status === "SAVED") {
         setStored(created.program);
         return created.program;
@@ -951,11 +947,11 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     const before = stored === null ? null : { start: stored.startDate, end: stored.endDate };
     const startDate = draft.startDate;
     const endDate = draft.endDate;
-    const kept = routines.filter((routine) => !detaching.has(routine.id) && !deleting.has(routine.id)).map((routine) => routine.id);
+    const kept = routines.filter((routine) => !deleting.has(routine.id)).map((routine) => routine.id);
     const reconfirmed = attaching.filter((item) => item.period.start !== startDate || item.period.end !== endDate).map((item) => item.routine.id);
     // Lot 1 des programmes (T3, R3-03) : empreinte des faits lus par la projection, prise avant toute confirmation ; relue sous verrou
     // à l'enregistrement.
-    const concerned = [...kept, ...detaching, ...attaching.map((item) => item.routine.id)];
+    const concerned = [...kept, ...attaching.map((item) => item.routine.id)];
     savingRef.current = true;
     setSaving(true);
     programs
@@ -1008,7 +1004,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       .commitEdit({
         programId: stored?.id ?? null,
         draft,
-        detach: [...detaching],
         attach: attaching.map((item) => item.routine.id),
         routines: [...routineChanges.values()],
         remove: [...deleting],
@@ -1159,36 +1154,26 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     requestProgramSheet({
       kind: "attach",
       period: { start: draft.startDate, end: draft.endDate },
-      excluded: new Set([...routines.filter((routine) => !detaching.has(routine.id)), ...attaching.map((item) => item.routine)].map((routine) => routine.id)),
-      released: detaching,
+      excluded: new Set([...routines, ...attaching.map((item) => item.routine)].map((routine) => routine.id)),
+      // [Routines retirées dans la modale, proposées de nouveau — « Retirer » supprimé le 02/01/2027 (Hermann).]
+      released: NO_RELEASED,
       programId: storedId ?? DRAFT_PROGRAM_ID,
       onRoutineChange: keepRoutineChange,
       onAttach: (added) => {
         const ids = new Set(added.map((item) => item.routine.id));
-        setDetaching((current) => new Set([...current].filter((id) => !ids.has(id))));
         // Une routine retirée puis rattachée de nouveau redevient une routine enregistrée du programme.
         setAttaching((current) => [...current, ...added.filter((item) => !routines.some((routine) => routine.id === item.routine.id))]);
       },
     });
     router.push("/program-attach");
   };
-  const detach = (routineId: string) => {
-    setRevealed(null);
-    // D-716 (26/12/2026) : routine retirée — sa modification dans le brouillon est oubliée ; planifiée ici, elle n'est pas créée.
-    dropRoutineChange(routineId);
-    if (attaching.some((item) => item.routine.id === routineId)) {
-      setAttaching((current) => current.filter((item) => item.routine.id !== routineId));
-      return;
-    }
-    if (routineChanges.get(routineId)?.isNew === true) return;
-    setDetaching((current) => new Set([...current, routineId]));
-  };
-  const askDetach = (routine: Pick<Routine, "id" | "name">) => {
-    setRevealed(null);
-    setDetachAsked({ id: routine.id, name: routine.name });
-  };
   /**
-   * Hermann, 19/12/2026 (autres constats, c) : « Supprimer » (rouge) à côté de « Retirer » ; confirmation native « Supprimer la
+   * Hermann, 02/01/2027 (classe B, remplace D-549) : « Balayage d'une routine dans « Modifier le programme » : une seule action. Routine
+   * jamais commencée → bouton « Supprimer » ; fenêtre « Supprimer la routine <nom> ? », message « Ses créneaux à venir sont supprimés. »,
+   * Annuler · Supprimer. Routine commencée (au moins une séance faite, séance replanifiée faite comprise) → bouton « Terminer » (même
+   * libellé que la fenêtre) ; fenêtre « Terminer la routine ? », message « Ses séances réalisées restent dans le programme. », Annuler ·
+   * Terminer. »
+   * [Hermann, 19/12/2026 (autres constats, c) : « Supprimer » (rouge) à côté de « Retirer » — remplacé le 02/01/2027.] Confirmation native « Supprimer la
    * routine <nom> ? », « Ses créneaux à venir sont supprimés. Les séances réalisées sont conservées. », bouton « Supprimer »
    * destructif ; toucher en dehors annule (bouton d'annulation de la feuille iOS, comme la suppression d'une phase). Suppression
    * [appliquée aussitôt (interprétation : comme dans le Journal, D-537) ; la croix du programme ne la rétablit pas — remplacé le 26/12/2026,
@@ -1198,8 +1183,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     setRevealed(null);
     // Hermann, 26/12/2026 : routine commencée (au moins une séance réalisée) — « Terminer la routine ? Ses séances réalisées
     // restent dans le programme. » ; jamais commencée : confirmation de suppression inchangée.
-    // Hermann, 02/01/2027 : une séance replanifiée exécutée (D-721) garde la routine d'origine — terminée, pas supprimée.
-    const started = startedOn.has(routine.id) || listed.some((item) => item.replacesSlot?.routineId === routine.id && startedOn.has(item.id));
+    const started = routineStarted(routine.id);
     const title = started ? t.endRoutineTitle : fillTemplate(t.deleteRoutineTitle, { name: routine.name });
     const message = started ? t.endRoutineMessage : t.deleteRoutineMessage;
     const action = started ? t.endRoutine : t.deleteRoutine;
@@ -1210,22 +1194,23 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
       // Test 764 : routine enregistrée — supprimée (ou terminée) à l'enregistrement du programme seulement.
       if (!unsaved) setDeleting((current) => new Set([...current, routine.id]));
       setAttaching((current) => current.filter((item) => item.routine.id !== routine.id));
-      setDetaching((current) => (current.has(routine.id) ? new Set([...current].filter((id) => id !== routine.id)) : current));
       setSelectedRoutineId((current) => (current === routine.id ? null : current));
     };
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
-        { title, message, options: [action, t.detachCancel], destructiveButtonIndex: 0, cancelButtonIndex: 1 },
+        { title, message, options: [action, t.routineActionCancel], destructiveButtonIndex: 0, cancelButtonIndex: 1 },
         (choice) => {
           if (choice === 0) run();
         },
       );
       return;
     }
-    Alert.alert(title, message, [{ text: t.detachCancel, style: "cancel" }, { text: action, style: "destructive", onPress: run }], { cancelable: true });
+    Alert.alert(title, message, [{ text: t.routineActionCancel, style: "cancel" }, { text: action, style: "destructive", onPress: run }], { cancelable: true });
   };
   // D-706 : une routine commencée (première séance réalisée) ne suit plus son échéance de début.
   const startedOn = firstRealizedDates((planData?.executions ?? []).map((execution) => ({ ...execution, routineId: execution.link?.routineId ?? null })));
+  // Hermann, 02/01/2027 : routine commencée — au moins une séance faite, séance replanifiée faite comprise (D-721).
+  const routineStarted = (routineId: string) => startedOn.has(routineId) || listed.some((item) => item.replacesSlot?.routineId === routineId && startedOn.has(item.id));
   // Refonte A : routines du programme lues dans le brouillon — enregistrées, rattachées, planifiées ici, modifiées, terminées (test 764),
   // dans l'ordre de l'écran. Routine rattachée : son programme d'origine reste affiché jusqu'à l'enregistrement.
   const draftRoutines = new Map((draftState?.state.routines ?? []).map((routine) => [routine.id, routine] as const));
@@ -1783,7 +1768,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
     savingRef.current = true;
     setSaving(true);
     programs
-      .commitEdit({ programId: stored.id, draft: draftFromProgram(stored), detach: [], attach: [], adjust: true, fingerprint: null, setting: next })
+      .commitEdit({ programId: stored.id, draft: draftFromProgram(stored), attach: [], adjust: true, fingerprint: null, setting: next })
       .then(async (result) => {
         if (result.status !== "SAVED") throw new Error(result.status);
         const loaded = await programs.calendarVersions(result.program.id);
@@ -1857,7 +1842,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           setDraft(draftFromProgram(stored));
           setSetting(base);
           setAttaching([]);
-          setDetaching(new Set());
           terminateFlow(id, base);
         },
       },
@@ -2406,15 +2390,15 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
             phasesBlock
           ) : null}
           {/* Routine sélectionnée : frise au jour seulement (Hermann, 13/12/2026 : « pas de liste de routines » sous la liste, les
-              tableaux et le calendrier). Glisser à gauche : « Retirer » (comme l'ancienne liste). D-727 (29/12/2026) : la ligne
+              tableaux et le calendrier). Glisser à gauche : une seule action, « Supprimer » ou « Terminer » (Hermann, 02/01/2027).
+              [« Retirer » (comme l'ancienne liste) — remplacé le 02/01/2027.] D-727 (29/12/2026) : la ligne
               Planification ouvre la planification, la ligne Paliers la matrice ou « Choisir les paramètres ». [Toucher la carte :
               planification — remplacé.] */}
           {selectedRoutine === null || effectiveWindow?.view !== "DAY" ? null : (
             <View style={styles.routineCardShell}>
               <SwipeActionsRow
                 actions={[
-                  { key: "detach", label: t.detach, backgroundColor: colors.movementLevelAction, onPress: () => askDetach(selectedRoutine) },
-                  { key: "delete", label: t.deleteRoutine, backgroundColor: colors.danger, onPress: () => askDelete(selectedRoutine) },
+                  { key: "delete", label: routineStarted(selectedRoutine.id) ? t.endRoutine : t.deleteRoutine, backgroundColor: colors.danger, onPress: () => askDelete(selectedRoutine) },
                 ]}
                 revealed={revealed === selectedRoutine.id}
                 onReveal={() => setRevealed(selectedRoutine.id)}
@@ -2425,8 +2409,7 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
                 extraAccessibilityActions={[
                   { name: "planning", label: selectedCard!.planningLabel, onAction: () => edit(selectedRoutine.id) },
                   ...(selectedCard!.texts.levels === null ? [] : [{ name: "levels", label: selectedCard!.levelsLabel, onAction: () => openLevels(selectedRoutine.id, selectedCard!.texts.levels!.kind === "ADD") }]),
-                  { name: "detach", label: fillTemplate(t.detachAccessibility, { name: selectedRoutine.name }), onAction: () => askDetach(selectedRoutine) },
-                  { name: "delete", label: fillTemplate(t.deleteRoutineTitle, { name: selectedRoutine.name }), onAction: () => askDelete(selectedRoutine) },
+                  { name: "delete", label: routineStarted(selectedRoutine.id) ? t.endRoutineTitle : fillTemplate(t.deleteRoutineTitle, { name: selectedRoutine.name }), onAction: () => askDelete(selectedRoutine) },
                 ]}
                 actionWidth={ROW_ACTION_WIDTH}
                 nativeGesture
@@ -2488,7 +2471,8 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
 
           {/* Routines du programme (D-544) : liste retirée de toutes les vues (Hermann, 13/12/2026 : « à la fin, retirer l'ancienne liste
               de routines qui s'affiche sous le cadre »). La routine se choisit dans la frise au jour ; sa carte ouvre la planification et
-              propose « Retirer ». [Lignes du Journal sous le plan, glisser « Retirer » (B24) — remplacé.] */}
+              propose « Supprimer » ou « Terminer » (02/01/2027). [Lignes du Journal sous le plan, glisser « Retirer » (B24) ; « Retirer »
+              sur la carte — remplacés.] */}
           {hint ? (
             <FadeText style={styles.notice} accessibilityLiveRegion="polite" testID="program-save-first">
               {t.saveBeforePlanning}
@@ -3110,26 +3094,6 @@ export function ProgramSheetScreen({ params }: { readonly params: Params }) {
           testIDPrefix="program-collision"
         />
       ) : null}
-      {detachAsked !== null ? (
-        <DecisionDialog
-          title={fillTemplate(t.detachTitle, { name: detachAsked.name })}
-          titleStyle={{ ...type.modalTitle, color: colors.dialogTitleText, textAlign: "center" }}
-          message=""
-          messageStyle={{ ...type.dialogMessage, color: colors.dialogMessageText, textAlign: "center" }}
-          cancelLabel={t.detachCancel}
-          cancelLabelStyle={{ ...type.dialogNeutralActionLabel, color: colors.dialogNeutralActionText }}
-          confirmLabel={t.detach}
-          confirmLabelStyle={type.dialogDestructiveActionLabel}
-          confirmBordered={false}
-          onCancel={() => setDetachAsked(null)}
-          onConfirm={() => {
-            const id = detachAsked.id;
-            setDetachAsked(null);
-            detach(id);
-          }}
-          testIDPrefix="program-detach"
-        />
-      ) : null}
     </ScreenShell>
     </ScreenFade>
       {/* Recette du 20/12/2026 (constat : « Le bouton flottant a changé ») : bouton « + » et menu Créer hors de l'écran en fondu —
@@ -3228,6 +3192,8 @@ const EMPTY_SNAPSHOTS: PlanData["snapshots"] = new Map();
 const DRAFT_PROGRAM_ID = "draft-program";
 const EMPTY_LEVEL_STARTS: ReadonlyMap<string, readonly LevelStart[]> = new Map();
 const EMPTY_ROUTINES: readonly Routine[] = [];
+/** « Rattacher une routine existante » : plus de routine retirée dans la modale (« Retirer » supprimé le 02/01/2027). */
+const NO_RELEASED: ReadonlySet<string> = new Set();
 const EMPTY_VERSIONS: readonly CalendarVersion[] = [];
 
 /** État affiché du brouillon : édition calculée, résultat, plan (mêmes données que l'Agenda). */

@@ -102,8 +102,7 @@ async function setup() {
   const programs = new ProgramService({ repository: new SqliteProgramRepository(database), planning, levels, newId: () => `prog-${++programIds}`, now: () => new Date(2030, 0, 1) });
   const saved = await programs.commitEdit({
     programId: null,
-    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-10-27", painTracking: false, endFixed: false },
-    detach: [],
+    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-10-27", painTracking: false, endFixed: false },
     attach: [],
     adjust: false,
     fingerprint: null,

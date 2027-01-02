@@ -49,8 +49,7 @@ afterEach(() => database.close());
 async function commit(programId: string | null, start: string, value: CalendarSetting) {
   const result = await programs.commitEdit({
     programId,
-    draft: { name: "P", objective: "", startDate: start, endDate: start, painTracking: false },
-    detach: [],
+    draft: { name: "P", objective: "", startDate: start, endDate: start, painTracking: false },
     attach: [],
     adjust: false,
     fingerprint: null,

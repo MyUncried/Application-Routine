@@ -439,11 +439,9 @@ describe("D-721 — données lues par le service", () => {
     await finish("d1");
     await programs.finalizeExecution({ executionId: "d1", feeling: "GOOD", comment: null, painAfter: null });
     expect((await programs.carouselDetails(created)).feedbacks.map((item) => item.executionId)).toEqual(["d1"]);
-    // Hermann, 02/01/2027 (D-721, réponse 1 : « « Retirer » : même traitement que « Supprimer / Terminer » […] les séances faites
-    // (initiales ou replanifiées) restent ») : routine commencée retirée — terminée dans le programme, sa séance faite reste.
-    // [Routine retirée : plus de colonne — remplacé le 02/01/2027.]
+    // Programme changé pour « Aucun » dans Planifier (« Retirer » supprimé le 02/01/2027, Hermann).
     await programs.detachRoutine(routineId);
-    expect((await programs.carouselDetails(created)).feedbacks.map((item) => item.executionId)).toEqual(["d1"]);
+    expect((await programs.carouselDetails(created)).feedbacks).toEqual([]);
   });
 
   // D-717 (Hermann, 26/12/2026) : « Abandonner une séance du programme avec un ressenti : x augmente de 1 et le Ressenti montre sa colonne. »

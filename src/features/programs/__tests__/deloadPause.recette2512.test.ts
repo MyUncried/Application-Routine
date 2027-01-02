@@ -57,8 +57,7 @@ function build() {
 async function cycleProgram(services: ReturnType<typeof build>) {
   const saved = await services.programs.commitEdit({
     programId: null,
-    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-    detach: [],
+    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
     attach: [],
     adjust: false,
     fingerprint: null,
@@ -115,8 +114,7 @@ describe("Recette du 25/12/2026, point J — semaines allégées « Aucune séan
     expect((await services.planning.rangeOccurrences("2030-09-02", "2030-09-08", () => true)).map((occurrence) => occurrence.date)).toEqual(["2030-09-02", "2030-09-05"]);
     const saved = await services.programs.commitEdit({
       programId: bare.program.id,
-      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [],
       adjust: true,
       fingerprint: null,

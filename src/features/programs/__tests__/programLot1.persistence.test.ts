@@ -279,8 +279,7 @@ describe("édition transactionnelle (T3)", () => {
     await launch(routine.routine.id, "2030-08-10T08:00", "exec-1", "2030-08-10");
     const result = await programs.commitEdit({
       programId: created.program.id,
-      draft: programDraft({ name: "Changé" }),
-      detach: [],
+      draft: programDraft({ name: "Changé" }),
       attach: [],
       adjust: true,
       fingerprint: { value: fingerprint, routineIds: [routine.routine.id] },
@@ -298,8 +297,7 @@ describe("édition transactionnelle (T3)", () => {
     refreshes = 0;
     const result = await programs.commitEdit({
       programId: created.program.id,
-      draft: programDraft({ endDate: "2030-08-20" }),
-      detach: [],
+      draft: programDraft({ endDate: "2030-08-20" }),
       attach: [],
       adjust: true,
       fingerprint: { value: fingerprint, routineIds: [routine.routine.id] },

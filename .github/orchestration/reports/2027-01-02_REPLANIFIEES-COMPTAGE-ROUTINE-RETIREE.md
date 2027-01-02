@@ -41,3 +41,13 @@ Voir le commit qui contient ce rapport sur `integration/fortime-programmes-20261
 - Tests : `routineRetiree.replanifiees.test.ts` (6 cas, dont 3 « Retirer »), `programLot1.persistence.test.ts` (fin à la date du jour) : 22/22 ; `programActiveCarousel.d721.test.tsx` mis à jour (routine commencée retirée : sa séance faite reste) ; suites programmes + planification : 1 202 passés, 3 échecs — `ProgramCreationAbandon.integration` (connu), `CalendarWeekScreen.integration` recette 1/3 (échouent aussi sur `02b51a697`, sans lien), `programActiveCarousel.d721` (attendu, corrigé : 21/21) ; `tsc` propre ; eslint 0 erreur.
 - Registre : patch `registre-replanifiees.patch` complété (réponses), toujours préparé non appliqué ; `git apply --cached --check` OK.
 - À vérifier sur iPhone : « Retirer » d'une routine avec et sans séance faite (ligne, points, Agenda).
+
+## Complément du 02/01/2027 (2) — suppression de « Retirer » (Hermann, remplace D-549)
+
+- Départ : `d330270b7` ; worktree temporaire.
+- Balayage de la routine : une seule action, « Supprimer » (jamais commencée) ou « Terminer » (commencée, séance replanifiée faite comprise) ; libellés des fenêtres de Hermann (message de suppression : « Ses créneaux à venir sont supprimés. »).
+- Retirés : bouton et action d'accessibilité « Retirer », fenêtre de confirmation, état `detaching`, champ `ProgramEdit.detach` et son chemin dans `commitEdit`, logique « Retirer traité comme Terminer » (`hasStartedSlot`, `deleteReplacements`) de `d330270b7`. i18n : clés `detach*` retirées, `routineActionCancel`.
+- Conservés : « Rattacher une routine existante » ; `detachRoutine` pour Planifier (programme changé pour « Aucun »), rétabli à son comportement d'origine.
+- Tests : cas « Retirer » retirés (`ProgramScreens`, `routineRetiree.replanifiees`, `ProgramService`, `programLot2.bornage` passé sur `detachRoutine`, `programActiveCarousel.d721` rétabli) ; bouton « Terminer » vérifié ; `ProgramService` « p4-rattacher » : 6 créneaux retirés (la routine reste). Suites programmes + planification : 1 199 passés, 3 échecs — `ProgramCreationAbandon` (connu), `CalendarWeekScreen` recette 3 (échoue aussi avant ce lot), `ProgramService` (attendu, corrigé) ; reprise ciblée `ProgramService` + `ProgramScreens` + `routineRetiree` : 139/139. `tsc` propre ; eslint 0 erreur.
+- Documentation : registre et contrats d'écran déjà à jour sur la branche de documentation (autre session) ; patch du registre retiré (sans objet) ; patch de la spécification programme-catalogue préparé, non appliqué.
+- À vérifier sur iPhone : routine jamais commencée → Supprimer ; routine commencée → Terminer, séances faites sur la frise.

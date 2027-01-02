@@ -55,8 +55,7 @@ function build() {
 async function cycleProgram(services: ReturnType<typeof build>) {
   const saved = await services.programs.commitEdit({
     programId: null,
-    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-    detach: [],
+    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
     attach: [],
     adjust: false,
     fingerprint: null,
@@ -231,8 +230,7 @@ describe("D-719 — paliers d'un programme en cycles : un schéma répété à c
     );
     const saved = await services.programs.commitEdit({
       programId: program.id,
-      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [routineId],
       adjust: false,
       fingerprint: null,
@@ -261,8 +259,7 @@ describe("D-719 — paliers d'un programme en cycles : un schéma répété à c
     const services = build();
     const saved = await services.programs.commitEdit({
       programId: null,
-      draft: { name: "Libre", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Libre", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [],
       adjust: false,
       fingerprint: null,
@@ -278,8 +275,7 @@ describe("D-719 — paliers d'un programme en cycles : un schéma répété à c
     await services.levels.saveMatrix(routineId, { levels, parameters: [], values: new Map(), nature: "SESSIONS" }, clock.toISOString());
     const attached = await services.programs.commitEdit({
       programId: saved.program.id,
-      draft: { name: "Libre", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name: "Libre", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
       attach: [routineId],
       adjust: false,
       fingerprint: null,
@@ -307,8 +303,7 @@ describe("D-719 — paliers d'un programme en cycles : un schéma répété à c
     const commit = (value: CalendarSetting, endDate: string) =>
       services.programs.commitEdit({
         programId: program.id,
-        draft: { name: "Force", objective: "", startDate: START, endDate, painTracking: false, endFixed: false },
-        detach: [],
+        draft: { name: "Force", objective: "", startDate: START, endDate, painTracking: false, endFixed: false },
         attach: [],
         adjust: false,
         fingerprint: null,

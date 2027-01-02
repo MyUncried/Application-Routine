@@ -84,8 +84,7 @@ async function oneLevelPerCycle(services: ReturnType<typeof build>, routineStart
   const today = routineStart > "2030-08-10" ? routineStart : "2030-08-10";
   const saved = await services.programs.commitEdit({
     programId: null,
-    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-    detach: [],
+    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
     attach: [],
     adjust: false,
     fingerprint: null,
@@ -127,8 +126,7 @@ describe("D-719 — recette du 27/12/2026 (n°776) : cycle inséré entre deux c
     const end = computeProgramCalendar([{ effectiveFrom: START, anchorDate: START, setting: inserted.setting }]).end;
     const edit: ProgramEdit = {
       programId: program.id,
-      draft: { name: "Force", objective: "", startDate: START, endDate: end, painTracking: false, endFixed },
-      detach: [],
+      draft: { name: "Force", objective: "", startDate: START, endDate: end, painTracking: false, endFixed },
       attach: [],
       adjust: false,
       fingerprint: null,
@@ -159,7 +157,7 @@ describe("D-719 — recette du 27/12/2026 (n°777) : routine à paliers d'un pro
    */
   it("ses paliers redeviennent ceux d'un cycle (P1, P2 après 4 séances, valeurs), sans ligne « Cycle » ; brouillon et enregistrement", async () => {
     const services = build();
-    const saved = await services.programs.commitEdit({ programId: null, draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false }, detach: [], attach: [], adjust: false, fingerprint: null, setting });
+    const saved = await services.programs.commitEdit({ programId: null, draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false }, attach: [], adjust: false, fingerprint: null, setting });
     if (saved.status !== "SAVED") throw new Error(saved.status);
     const free = await services.planning.createRoutine({ ...draft(saved.program.id, START), programId: null, endMilestone: null, deload: undefined, repetition: { unit: "WEEK", every: 1, weekdays: [1, 4], end: { kind: "UNTIL", date: "2030-09-20" } } });
     if (free.status !== "SAVED") throw new Error("routine");
@@ -181,11 +179,11 @@ describe("D-719 — recette du 27/12/2026 (n°777) : routine à paliers d'un pro
       clock.toISOString(),
     );
     const period = { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false };
-    expect((await services.programs.commitEdit({ programId: saved.program.id, draft: period, detach: [], attach: [routineId], adjust: false, fingerprint: null, setting })).status).toBe("SAVED");
+    expect((await services.programs.commitEdit({ programId: saved.program.id, draft: period, attach: [routineId], adjust: false, fingerprint: null, setting })).status).toBe("SAVED");
     expect((await services.repository.load(routineId)).levels).toHaveLength(6);
-    const other = await services.programs.commitEdit({ programId: null, draft: { ...period, name: "Libre" }, detach: [], attach: [], adjust: false, fingerprint: null });
+    const other = await services.programs.commitEdit({ programId: null, draft: { ...period, name: "Libre" }, attach: [], adjust: false, fingerprint: null });
     if (other.status !== "SAVED") throw new Error(other.status);
-    const edit: ProgramEdit = { programId: other.program.id, draft: { ...period, name: "Libre" }, detach: [], attach: [routineId], adjust: false, fingerprint: null };
+    const edit: ProgramEdit = { programId: other.program.id, draft: { ...period, name: "Libre" }, attach: [routineId], adjust: false, fingerprint: null };
     const shown = (state: { readonly levels: readonly { id: string; passValue: number | null; startPhaseId?: string | null }[]; readonly values: ReadonlyMap<string, ReadonlyMap<string, unknown>> }) =>
       state.levels.map((level) => [level.id, level.passValue, level.startPhaseId ?? null, state.values.get(level.id)?.get("t-1")]);
     // Brouillon (rattachement dans la modale, fenêtre Paliers) : pas de ligne « Cycle », les deux paliers du schéma.

@@ -1,0 +1,12 @@
+diff --git a/docs/KODJO-Programme-catalogue-creation-configuration-2026-11-20.md b/docs/KODJO-Programme-catalogue-creation-configuration-2026-11-20.md
+--- a/docs/KODJO-Programme-catalogue-creation-configuration-2026-11-20.md
++++ b/docs/KODJO-Programme-catalogue-creation-configuration-2026-11-20.md
+@@ -75,7 +75,7 @@ Même règle que la suppression d'une routine :
+ 1. **Période** : une ligne « Du *15 sept. 2026* au *15 déc. 2026* ». Les dates sont en bleu, sans cadre, et se modifient d'un toucher.
+ 2. **Planifications** :
+    - la liste des routines du programme : nom, puis créneau et nombre de contenus (« tous les jours, 14 h · 2 contenus ») ;
+-   - **glisser une routine vers la gauche** la retire du programme sans la supprimer ;
++   - **glisser une routine vers la gauche** la retire du programme sans la supprimer ; [Remplacé le 02/01/2027 (Hermann, remplace D-549) : « Supprimer l'action « Retirer » » — « Une routine de programme a des dates bornées au programme : elle n'a pas de sens hors de lui. » Balayage : une seule action, « Supprimer » (routine jamais commencée ; « Supprimer la routine <nom> ? », « Ses créneaux à venir sont supprimés. », Annuler · Supprimer) ou « Terminer » (routine commencée, séance replanifiée faite comprise ; « Terminer la routine ? », « Ses séances réalisées restent dans le programme. », Annuler · Terminer) ; arrêt à la date du jour.]
+    - **« + Planifier une séance ou un exercice »** ouvre l'écran de planification existant ; la routine créée est rattachée au programme ; [21/11/2026 — D-572 : libellé « + Planifier une séance » (D-449 : la séance est le seul contenu planifiable) ; D-576 : programme présélectionné et non modifiable, dates bornées par la période, « pendant N » plafonné à la fin du programme, sans message.]
+    - **« Rattacher une routine existante »** ouvre la liste des routines du calendrier qui n'appartiennent à aucun programme.
+ 3. **Suivi de la douleur** : interrupteur, désactivé par défaut (§5).

@@ -106,8 +106,7 @@ async function scenario(total: number) {
   for (const name of ["Prépa", "Force"]) {
     const saved = await s.programs.commitEdit({
       programId: null,
-      draft: { name, objective: "", startDate: START, endDate: END, painTracking: false, endFixed: false },
-      detach: [],
+      draft: { name, objective: "", startDate: START, endDate: END, painTracking: false, endFixed: false },
       attach: [],
       adjust: false,
       fingerprint: null,

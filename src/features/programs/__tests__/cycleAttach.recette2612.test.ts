@@ -61,8 +61,7 @@ function build() {
 async function cycleProgram(services: ReturnType<typeof build>) {
   const saved = await services.programs.commitEdit({
     programId: null,
-    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-    detach: [],
+    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
     attach: [],
     adjust: false,
     fingerprint: null,
@@ -99,8 +98,7 @@ const existing = (startDate: string): RoutineDraft => ({ ...draft("", startDate)
 async function attach(services: ReturnType<typeof build>, programId: string, routineId: string, routines: Parameters<ProgramService["commitEdit"]>[0]["routines"] = []) {
   const saved = await services.programs.commitEdit({
     programId,
-    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
-    detach: [],
+    draft: { name: "Force", objective: "", startDate: START, endDate: "2030-11-03", painTracking: false, endFixed: false },
     attach: [routineId],
     adjust: false,
     fingerprint: null,

@@ -148,8 +148,7 @@ export async function seedCycleProgram(world: PerfWorld, member: number, others:
   clock.now = new Date(2030, 7, 10, 12, 0);
   const saved = await programs.commitEdit({
     programId: null,
-    draft: { name: "Prépa", objective: "", startDate: PERF_START, endDate: PERF_END, painTracking: false, endFixed: false },
-    detach: [],
+    draft: { name: "Prépa", objective: "", startDate: PERF_START, endDate: PERF_END, painTracking: false, endFixed: false },
     attach: [],
     adjust: false,
     fingerprint: null,
@@ -175,8 +174,7 @@ export async function seedCycleProgram(world: PerfWorld, member: number, others:
   const program = (await programs.getProgram(saved.program.id))!;
   const edit: ProgramEdit = {
     programId: program.id,
-    draft: { name: program.name, objective: program.objective ?? "", startDate: program.startDate, endDate: program.endDate, painTracking: program.painTracking, endFixed: program.endFixed },
-    detach: [],
+    draft: { name: program.name, objective: program.objective ?? "", startDate: program.startDate, endDate: program.endDate, painTracking: program.painTracking, endFixed: program.endFixed },
     attach: [],
     routines: [],
     remove: [],

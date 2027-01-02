@@ -291,8 +291,7 @@ export async function createProgram<D extends DemoProgramDefinition>(
   const end = demoWeekEnd(start, definition.weeks);
   const saved = await world.programs.commitEdit({
     programId: null,
-    draft: { name: definition.name, objective: definition.objective, startDate: start, endDate: end, painTracking: definition.pain !== undefined, endFixed: false, format: definition.format },
-    detach: [],
+    draft: { name: definition.name, objective: definition.objective, startDate: start, endDate: end, painTracking: definition.pain !== undefined, endFixed: false, format: definition.format },
     attach: [],
     adjust: false,
     fingerprint: null,
