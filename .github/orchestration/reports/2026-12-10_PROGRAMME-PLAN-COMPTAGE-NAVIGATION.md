@@ -287,3 +287,4 @@ Communiqués dans le compte rendu de livraison.
 - 2027-01-01 : écran de fin d'une séance partielle — une seule question de raison pour tous les exercices écourtés (D-733). Classe B.
 - 2027-01-02 : comptage des séances replanifiées à la place des manquées ; routine retirée/supprimée/terminée : séances replanifiées non faites supprimées, ligne de frise depuis la date de début (D-721). Classe B.
 - 2027-01-02 : action « Retirer » supprimée ; balayage d'une routine de programme = Supprimer (jamais commencée) ou Terminer (commencée) (D-549 remplacé, contrat d'écran). Classe B.
+- 2027-01-02 : D-734 fenêtres de filtre des catalogues (question, bandes illustrées, Effacer, bouton de résultat). Figma « … Menu Matériel en bandes illustrées (proposition) ». Classe B.

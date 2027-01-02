@@ -4489,3 +4489,16 @@ Décision de Hermann du 31/12/2026 (à la suite du benchmark : Foster, Silbernag
 - Ressenti, tuile Ressenti et couleurs D-724 inchangés.
 
 Classe B. Fenêtres non encore dessinées.
+
+### D-734 — Fenêtres de filtre des catalogues : question, bandes illustrées, « Effacer », bouton de résultat
+
+Décision de Hermann du 02/01/2027, sur l'écran Figma « Mouvement — Catalogue — Filtre actif — Menu Matériel en bandes illustrées (proposition) ». S'applique aux fenêtres de filtre des pastilles des catalogues (Mouvements, Séances).
+
+- **Titre en question**, 17 Semi Bold, tutoiement : Matériel « Avec quoi t'entraînes-tu ? », Zones « Que veux-tu travailler ? », Catégorie « Quel type de séance ? » (Mouvements : « Quel type de mouvement ? »), Spécialité « Vers quoi veux-tu progresser ? ». Remplace le titre répétant le nom de la pastille.
+- **« Effacer »** (14 Medium, bleu), aligné à droite sur le titre, affiché seulement si un choix est fait dans ce filtre ; efface les choix de ce seul filtre. Pas de croix de fermeture : toucher en dehors ferme la fenêtre.
+- **Valeurs regroupées en familles** (Matériel, Spécialité) : une bande par famille, cadre arrondi 12, fond `#F4F5F8`, 8 entre deux bandes ; image carrée 48 (coins 10) à gauche — photo pour le Matériel (Sans matériel & Supports, Poids libres, Élastiques & Suspension, Petit matériel & Cardio), carré de la couleur de la famille pour la Spécialité (D-732) ; nom de la famille 15 Semi Bold ; deuxième ligne 12 : sans choix, les valeurs de la famille en gris, tronquées ; avec choix, les valeurs choisies en bleu ; chevron à droite. Toucher la bande la déplie (fond `#EEF0FF`, chevron vers le haut) et montre ses pastilles, composant standard inchangé ; une seule bande dépliée à la fois. À l'ouverture : la bande qui contient un choix est dépliée ; sans choix, la première. Pas d'image en tête de fenêtre, pas de carrousel.
+- **Filtres sans familles** : mêmes titre, « Effacer » et bouton ; pastilles sans bande.
+- **Bouton de résultat** pleine largeur, bleu `#0508E5`, 15 Semi Bold blanc : « Voir les N mouvements » / « Voir les N séances », mis à jour à chaque choix ; il ferme la fenêtre. Remplace la phrase « N … correspondants ».
+
+Classe B.
+
