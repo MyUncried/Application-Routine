@@ -304,14 +304,15 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-option-TABATA-dot").props.style)).toMatchObject({ width: 12, height: 12, backgroundColor: "#E32626" });
     // Puce à 0 grisée, cercle compris (opacité de toute la puce).
     expect(StyleSheet.flatten(option("EMOM").props.style).opacity).toBe(0.4);
-    expect(screen.getByTestId("session-dimension-menu-count")).toHaveTextContent("4 séances correspondantes");
+    // D-734 (02/01/2027) : bouton « Voir les N séances » à la place du pied « N séances correspondantes ».
+    expect(screen.getByTestId("session-dimension-menu-results")).toHaveTextContent("Voir les 4 séances");
     await press("session-dimension-menu-option-EMOM");
     expect(sessionsShown()).toHaveLength(4);
     await press("session-dimension-menu-option-TABATA");
     expect(sessionsShown()).toEqual(["t1", "t3"]);
     await press("session-dimension-menu-option-AMRAP");
     expect(sessionsShown()).toEqual(["a", "t1", "t3"]);
-    expect(screen.getByTestId("session-dimension-menu-count")).toHaveTextContent("3 séances correspondantes");
+    expect(screen.getByTestId("session-dimension-menu-results")).toHaveTextContent("Voir les 3 séances");
     // Comptage par facettes (Hermann, 27/12/2026, à la question « Faut-il que chaque pastille affiche toujours ses propres séances […]
     // dans toutes les familles des trois catalogues ? » : « oui ») : chaque option, cochée ou non, compte ses propres séances, les
     // options cochées de la même pastille ignorées ; EMOM reste grisée. [Option non cochée : union avec les options cochées (Libre · 4) ;
@@ -321,8 +322,9 @@ describe("Catalogue des Séances — pastilles de filtre (D-723, 27/12/2026)", (
     expect(optionLabel("FREE")).toBe("Libre · 1");
     expect(optionLabel("EMOM")).toBe("EMOM · 0");
     expect(pillLabel("formats")).toBe("Tabata +1");
-    expect(screen.getByTestId("session-dimension-menu-action")).toHaveTextContent("Effacer (2)");
-    await press("session-dimension-menu-action");
+    // D-734 : « Effacer » aligné sur le titre, à la place de « Effacer (N) » du pied.
+    expect(screen.getByTestId("session-dimension-menu-clear")).toHaveTextContent("Effacer");
+    await press("session-dimension-menu-clear");
     expect(sessionsShown()).toHaveLength(4);
     expect(pillLabel("formats")).toBe("Format");
     // Appui hors du menu : fermé, choix gardé.
@@ -459,7 +461,7 @@ describe("Catalogue des Mouvements — pastilles de filtre (D-722, 27/12/2026)",
     expect(text("movement-dimension-menu-option-cuisses-label")).toBe("Cuisses · 5");
     expect(text("movement-dimension-menu-option-dos-label")).toBe("Dos · 0");
     expect(screen.getByTestId("movement-dimension-menu-option-dos").props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getByTestId("movement-dimension-menu-count")).toHaveTextContent("5 mouvements correspondants");
+    expect(screen.getByTestId("movement-dimension-menu-results")).toHaveTextContent("Voir les 5 mouvements");
     await press("movement-dimension-menu-option-cuisses");
     expect(pills()).toEqual(["specialties", "categories", "bodyZones", "gesturalFamilies", "equipment"]);
     expect(text("movement-dimension-filters-pill-bodyZones-label")).toBe("Cuisses");
@@ -551,7 +553,8 @@ describe("Panneau d'un filtre ouvert — voile, pastille ouverte, pointe, rangé
     expect(style(`${pill}-label`).color).toBe(colors.primary);
     expect(screen.queryByTestId(`${pill}-clear`)).toBeNull();
     await press("session-dimension-filters-pill-equipment-open");
-    expect(screen.getAllByTestId("session-dimension-menu-title").at(-1)!).toHaveTextContent("Matériels");
+    // D-734 : titre en question.
+    expect(screen.getAllByTestId("session-dimension-menu-title").at(-1)!).toHaveTextContent("Avec quoi t'entraînes-tu ?");
     expect(style(pill).borderColor).toBe(colors.cardsBorder);
     expect(style("session-dimension-filters-pill-equipment").borderColor).toBe(colors.primary);
     await press("session-dimension-filters-pill-equipment-open");
@@ -577,7 +580,7 @@ describe("Panneau d'un filtre ouvert — voile, pastille ouverte, pointe, rangé
     // part vers 0). Le simulacre de Reanimated recrée les valeurs partagées à chaque rendu : l'appel vers 1 du voile n'y est pas probant.
     expect(timing.mock.calls.filter((call) => call[0] === 0)).toHaveLength(1);
     expect(timing.mock.calls.filter((call) => call[0] === 1).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByTestId("session-dimension-menu-title").map((node) => node.props.children)).toEqual(["Formats", "Matériels"]);
+    expect(screen.getAllByTestId("session-dimension-menu-title").map((node) => node.props.children)).toEqual(["Formats", "Avec quoi t'entraînes-tu ?"]);
     timing.mockRestore();
   });
 
@@ -611,24 +614,17 @@ describe("Panneau d'un filtre ouvert — voile, pastille ouverte, pointe, rangé
     // Le bord du cache coupe le haut et le bas des pastilles (demi-hauteur 17) à gauche du début de la bande : disparition en cercle.
     expect(visual / 2 - Math.sqrt(22 ** 2 - 17 ** 2)).toBeLessThan(PILLS_FRAME_START);
     await press("session-dimension-filters-pill-specialties-open");
-    const title = screen.queryAllByTestId(/^session-dimension-menu-group-.+-title$/)[0]!;
-    // Hermann, 27/12/2026 : « Retirer le titre », puis « ne pas retirer le titre des fenêtre de filtre » : titre centré gardé.
-    // « écrire le nom de la famille en texte normal (pas de petites majuscules) » ; « augmenter l'espace avant les noms de 6px, et après
-    // de 4px » (avant 8 + 4 → 8 + 10, premier nom compris ; après 6 + 4 → 6 + 8 ; [marges 4 / 4 — remplacées]).
-    expect(screen.getAllByTestId("session-dimension-menu-title").at(-1)!).toHaveTextContent("Spécialités");
-    expect(StyleSheet.flatten(screen.getAllByTestId("session-dimension-menu-title").at(-1)!.props.style)).toMatchObject({ textAlign: "center", marginBottom: 4 });
-    expect(StyleSheet.flatten(title.props.style)).toMatchObject({ marginTop: 10, marginBottom: 8, fontFamily: "Inter_600SemiBold", fontSize: 15 });
-    const second = screen.queryAllByTestId(/^session-dimension-menu-group-.+-title$/)[1]!;
-    expect(StyleSheet.flatten(second.props.style)).toMatchObject({ marginTop: 10, marginBottom: 8 });
-    // Texte normal : le nom tel quel, sans majuscules ni première lettre agrandie.
-    expect(second.props.children).toBe(second.props.children.toString());
-    expect(second.props.children).not.toBe((second.props.children as string).toLocaleUpperCase("fr-FR"));
-    // Pied : noir, nombre en gras.
-    const count = screen.getByTestId("session-dimension-menu-count");
-    expect(StyleSheet.flatten(count.props.style)).toMatchObject({ color: colors.textPrimary, fontFamily: "Inter_400Regular" });
-    expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-count-number").props.style)).toMatchObject({ fontFamily: "Inter_700Bold" });
-    expect(screen.getByTestId("session-dimension-menu-count-number")).toHaveTextContent("1");
-    expect(count).toHaveTextContent("1 séance correspondante");
+    // D-734 (Hermann, 02/01/2027) : titre en question, 17 Semi Bold, à gauche ; familles en bandes (carré de la couleur de la famille,
+    // D-732), la première dépliée sans choix ; bouton « Voir les N séances ». [Titre « Spécialités » centré, titres de famille en texte
+    // normal (+6 avant, +4 après) et pied « N séances correspondantes » au nombre en gras — remplacés.]
+    const title = screen.getAllByTestId("session-dimension-menu-title").at(-1)!;
+    expect(title).toHaveTextContent("Vers quoi veux-tu progresser ?");
+    expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontFamily: "Inter_600SemiBold", fontSize: 17 });
+    expect(StyleSheet.flatten(title.props.style).textAlign).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByTestId("session-dimension-menu-band-force-color").props.style)).toMatchObject({ width: 48, height: 48, borderRadius: 10, backgroundColor: "#E6ECF5" });
+    expect(screen.getByTestId("session-dimension-menu-band-force-options")).toBeTruthy();
+    expect(screen.queryByTestId("session-dimension-menu-band-conditionnement-options")).toBeNull();
+    expect(screen.getByTestId("session-dimension-menu-results")).toHaveTextContent("Voir 1 séance");
   });
 });
 
@@ -663,5 +659,23 @@ describe("Rangée : pastilles avec filtre en tête (27/12/2026)", () => {
     await press("movement-dimension-filters-pill-bodyZones-clear");
     expect(order()).toEqual(["specialties", "categories", "bodyZones", "equipment"]);
     scrollTo.mockRestore();
+  });
+});
+
+// D-734 (Hermann, 02/01/2027) : fenêtre Matériel du catalogue des Séances — titre en question, bandes de famille (la première dépliée
+// sans choix), « Effacer » caché sans choix, bouton « Voir les N séances » qui ferme la fenêtre.
+describe("Fenêtre Matériel en bandes (D-734)", () => {
+  it("ouverture sans choix : première bande dépliée ; le bouton ferme et garde la liste", async () => {
+    renderScreen([record("libre", "Libre", 3)]);
+    await focus();
+    await press("session-dimension-filters-pill-equipment-open");
+    expect(screen.getAllByTestId("session-dimension-menu-title").at(-1)!).toHaveTextContent("Avec quoi t'entraînes-tu ?");
+    expect(screen.queryByTestId("session-dimension-menu-clear")).toBeNull();
+    expect(screen.getByTestId("session-dimension-menu-band-sans-materiel-options")).toBeTruthy();
+    expect(screen.queryByTestId("session-dimension-menu-band-poids-libres-options")).toBeNull();
+    expect(screen.getByTestId("session-dimension-menu-results")).toHaveTextContent("Voir 1 séance");
+    await press("session-dimension-menu-results");
+    await expectClosed("session-dimension-menu");
+    expect(sessionsShown()).toEqual(["libre"]);
   });
 });

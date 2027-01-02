@@ -31,6 +31,7 @@ import { listAssignableCategories } from "@/domain/categories/Category";
 import { listAssignableBodyZones } from "@/domain/body-zones/BodyZone";
 import { SPECIALTY_GROUPS, userEquipmentValues } from "@/domain/catalogue/dimensionReferentials";
 import { frozenSpecialtiesAfterEdit, toggledSessionSpecialty } from "@/domain/catalogue/sessionSpecialties";
+import { dimensionBands, dimensionQuestion } from "@/features/catalogue/catalogueDimensionBands";
 import {
   movementDimensionMenu,
   movementDimensionPills,
@@ -102,6 +103,12 @@ export type CatalogueContentType = "movements" | "sessions" | "programs";
 // restent consultables et modifiables depuis la sélection d'Exercices de la Composition (commande
 // Modifier, option 1), sans migration. Créer ouvre la Composition existante sur le segment Séances.
 
+/** D-734 : bandes de famille des fenêtres Matériel et Spécialité ; autres filtres : aucune (puces sans bande). */
+function bandsProp(dimension: string) {
+  const bands = dimensionBands(dimension);
+  return bands === undefined ? {} : { bands };
+}
+
 /**
  * Écran du Catalogue des séances (T01-S06). Seul point d'appel à
  * `useFocusEffect` de la feature — `useSessionCatalogue` reste pur et ne
@@ -126,6 +133,7 @@ export type CatalogueContentType = "movements" | "sessions" | "programs";
  * modifiée — uniquement la structure visuelle et le regroupement des
  * éléments déjà existants.
  */
+
 export function CatalogueScreen() {
   const router = useRouter();
   // Règle du 06/11/2026 : brouillon de séance au niveau de l'application, remis à zéro par « Créer » (absent : écran isolé).
@@ -572,16 +580,21 @@ export function CatalogueScreen() {
       return { key, anchorKey: dimension, render: (anchor) => (
         <DimensionMenu
           anchor={anchor}
-          title={tDimensions.menuTitles[dimension]}
+          title={dimensionQuestion(dimension, "movements", tDimensions)}
           groups={groups}
           selected={selection}
           onToggle={(id) => applyMovementFilters(withMovementDimension(movementFilters, dimension, toggledSelection(selection, id, counts.get(id) ?? null)))}
-          footerLabel={countLabel(movementTotal, { one: tDimensions.movementsMatchingOne, many: tDimensions.movementsMatchingMany })}
-          footerAction={
+          // D-734 (Hermann, 02/01/2027) : « Effacer » propre au filtre, visible seulement avec un choix ; bouton « Voir les N mouvements »
+          // qui ferme la fenêtre, à la place du pied « N mouvements correspondants » / « Effacer (N) ».
+          footerLabel={null}
+          footerAction={null}
+          clearAction={
             selection.size === 0
               ? null
-              : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => applyMovementFilters(withMovementDimension(movementFilters, dimension, new Set())) }
+              : { label: tDimensions.clearFilter, onPress: () => applyMovementFilters(withMovementDimension(movementFilters, dimension, new Set())) }
           }
+          resultButton={{ label: countLabel(movementTotal, { one: tDimensions.showMovementsOne, many: tDimensions.showMovementsMany }), onPress: close }}
+          {...bandsProp(dimension)}
           onDismiss={close}
           testID="movement-dimension-menu"
         />
@@ -595,16 +608,20 @@ export function CatalogueScreen() {
       return { key, anchorKey: dimension, render: (anchor) => (
         <DimensionMenu
           anchor={anchor}
-          title={tDimensions.menuTitles[dimension]}
+          title={dimensionQuestion(dimension, "sessions", tDimensions)}
           groups={groups}
           selected={selection}
           onToggle={(id) => setSessionFilters(withSessionDimension(sessionFilters, dimension, toggledSelection(selection, id, counts.get(id) ?? null)))}
-          footerLabel={countLabel(sessionContext.visible.length, { one: tDimensions.sessionsMatchingOne, many: tDimensions.sessionsMatchingMany })}
-          footerAction={
+          // D-734 : « Effacer » propre au filtre et bouton « Voir les N séances » qui ferme la fenêtre.
+          footerLabel={null}
+          footerAction={null}
+          clearAction={
             selection.size === 0
               ? null
-              : { label: tDimensions.clear.replace("{count}", String(selection.size)), onPress: () => setSessionFilters(withSessionDimension(sessionFilters, dimension, new Set())) }
+              : { label: tDimensions.clearFilter, onPress: () => setSessionFilters(withSessionDimension(sessionFilters, dimension, new Set())) }
           }
+          resultButton={{ label: countLabel(sessionContext.visible.length, { one: tDimensions.showSessionsOne, many: tDimensions.showSessionsMany }), onPress: close }}
+          {...bandsProp(dimension)}
           // D-731 : ligne « Uniquement ces formats » du menu Format, seulement avec au moins un format coché.
           onlyFormats={
             dimension === "formats"

@@ -1,0 +1,13 @@
+diff --git a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+index 588fe0123..a6e00804f 100644
+--- a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
++++ b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md
+@@ -4452,7 +4452,7 @@ Classe B.
+ 
+ Décision de Hermann du 31/12/2026 (Figma « Catalogue des séances — Menu Format — Uniquement ces formats (proposition) »). Besoin : retrouver les séances d'un format exclusif, par exemple les séances faites seulement d'exercices libres, sans autre format.
+ 
+-- Dans le menu Formats, sous les puces : ligne « Uniquement ces formats » avec un interrupteur iOS natif, aide grise « Séances faites seulement des formats cochés », puis le total « N séances correspondantes ».
++- Dans le menu Formats, sous les puces : ligne « Uniquement ces formats » avec un interrupteur iOS natif, aide grise « Séances faites seulement des formats cochés », puis le total « N séances correspondantes ». [Total remplacé le 02/01/2027 par D-734 : dans la fenêtre Format du catalogue des Séances, bouton « Voir les N séances » qui ferme la fenêtre.]
+ - Désactivé (par défaut) : comportement actuel, la séance contient au moins un des formats cochés.
+ - Activé : l'ensemble des formats de la séance est inclus dans les formats cochés (au moins un) — Libre seul : séances 100 % libres ; Tabata + Libre : séances faites de Tabata et/ou de libre, rien d'autre.
+ - La ligne n'apparaît que si au moins un format est coché ; tout décocher la désactive.

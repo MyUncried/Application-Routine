@@ -191,6 +191,20 @@ export const fr = {
         onlyFormatsHelp: "Séances faites seulement des formats cochés",
         onlyFormatsPillOne: "{label} seul",
         onlyFormatsPillMany: "{count} formats seuls",
+        // D-734 (Hermann, 02/01/2027) : titre en question des fenêtres de filtre des catalogues, « Effacer » propre au filtre et bouton
+        // « Voir les N … » qui ferme la fenêtre. Familles gestuelles et Format, non cités : leur titre reste (`menuTitles`).
+        questions: {
+          equipment: "Avec quoi t'entraînes-tu ?",
+          bodyZones: "Que veux-tu travailler ?",
+          categoriesSessions: "Quel type de séance ?",
+          categoriesMovements: "Quel type de mouvement ?",
+          specialties: "Vers quoi veux-tu progresser ?",
+        },
+        clearFilter: "Effacer",
+        showMovementsOne: "Voir {count} mouvement",
+        showMovementsMany: "Voir les {count} mouvements",
+        showSessionsOne: "Voir {count} séance",
+        showSessionsMany: "Voir les {count} séances",
         sessionsOne: "{count} séance",
         sessionsMany: "{count} séances",
         searchSessionsCount: "Rechercher ({sessions})…",

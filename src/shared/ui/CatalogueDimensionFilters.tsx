@@ -19,7 +19,7 @@ import { scheduleOnUI } from "react-native-worklets";
 import { AnchoredPanel } from "@/features/activities/AnchoredPanel";
 import { FilterChip } from "@/features/activities/FilterSheetPrimitives";
 import { CommandCircle, FilterGlyph } from "@/shared/ui/CatalogueCommands";
-import { FadeCrossPresence } from "@/shared/ui/Fade";
+import { FADE_ENTERING, FadeCrossPresence } from "@/shared/ui/Fade";
 import { MOTION_FADE_MS, MOTION_MOVE_MS } from "@/shared/ui/motion";
 import { switchNudge } from "@/shared/ui/switchNudge";
 import { colors, dimensions, layout, spacing, switchOffColors } from "@/shared/ui/tokens";
@@ -79,6 +79,9 @@ const PILL_RADIUS = 15;
 const CLEAR_ZONE = COMMAND.visual;
 const CROSS_ICON = require("../../../assets/icons/filtre-pastille-croix.svg");
 const RESET_ICON = require("../../../assets/icons/filtre-reinitialiser.svg");
+/** D-734 : chevrons des bandes de famille (Figma « Chevron — déplier » / « Chevron — replier »). */
+const BAND_CHEVRON_DOWN = require("../../../assets/icons/filtre-bande-chevron-deplier.svg");
+const BAND_CHEVRON_UP = require("../../../assets/icons/filtre-bande-chevron-replier.svg");
 const ARROW = { width: 16, height: 8 } as const;
 /** Nombres seuls pour les fonctions du fil UI (`arrowLeft`) : largeur de la pointe, marge d'écran, retrait minimal depuis un coin. */
 const ARROW_WIDTH = ARROW.width;
@@ -91,6 +94,8 @@ const MENU_BORDER = 1;
 export const FILTER_WINDOW_BORDER = MENU_BORDER;
 /** Écart au-dessus du pied (`styles.footer.marginTop`), hors de sa mise en page. */
 const FOOTER_MARGIN = spacing[12];
+/** D-734 (Figma `16528:31651`) : bouton de résultat à 14 sous la dernière bande. */
+const RESULT_MARGIN = spacing[14];
 /** Hermann, 27/12/2026 : « voile noir 25-30 % ». */
 export const VEIL_COLOR = "rgba(0, 0, 0, 0.27)";
 /** Glissement des pastilles quand l'ordre change (règle générale des mouvements). */
@@ -121,6 +126,17 @@ export const MENU_BOUNDS_MARGIN = spacing[8];
 const MENU_SHADOW = "0px 12px 24px rgba(10, 20, 79, 0.28)";
 /** Ombre et liseré de la fenêtre de filtre, repris par la fenêtre centrée des sélecteurs de classification (`CenteredDialog`, 28/12/2026). */
 export const FILTER_WINDOW_SHADOW = MENU_SHADOW;
+/**
+ * D-734 (Hermann, 02/01/2027) : bande de famille — fond replié #F4F5F8, fond déplié #EEF0FF, résumé gris #566173. Aucun jeton de
+ * `tokens.ts` de ces valeurs : réglage local, comme l'ombre de la fenêtre.
+ */
+const BAND_SURFACE = "#F4F5F8";
+const BAND_OPEN_SURFACE = "#EEF0FF";
+const BAND_SUMMARY = "#566173";
+/** Figma `16528:31763` : nom de la famille #1D222B. */
+const BAND_TITLE = "#1D222B";
+/** Figma `16528:31767` : lignes de puces à 40 d'intervalle (puces de 26), soit 14 entre deux lignes ; 8 entre deux puces. */
+const BAND_ROW_GAP = 14;
 /** Rayon des coins de la pastille d'une carte de séance (16, plafonné à la demi-hauteur). */
 const CARD_PILL_RADIUS = 16;
 
@@ -609,6 +625,7 @@ export function DimensionOptionGroups({
   optionTestID,
   onLongPressOption,
   entryMenuAction,
+  rowGap,
 }: {
   readonly groups: readonly DimensionMenuGroup[];
   readonly selected: ReadonlySet<string>;
@@ -619,13 +636,15 @@ export function DimensionOptionGroups({
   readonly onLongPressOption?: (id: string) => void;
   /** Action accessible d'une option modifiable (`editable`), alternative à l'appui long. */
   readonly entryMenuAction?: { readonly name: string; readonly label: string; readonly run: (id: string) => void };
+  /** D-734 : écart entre deux lignes de puces dans une bande dépliée (Figma : 14) ; absent : 8, comme avant. */
+  readonly rowGap?: number;
 }) {
   return (
     <>
       {groups.map((group) => (
         <View key={group.id} style={styles.group} testID={`${testID}-group-${group.id}`}>
           <GroupTitle text={group.label} {...(group.dot !== undefined ? { dot: group.dot } : {})} testID={`${testID}-group-${group.id}-title`} />
-          <View style={styles.options}>
+          <View style={[styles.options, rowGap === undefined ? null : { rowGap }]}>
             {group.options.map((option) => {
               const isSelected = selected.has(option.id);
               // Puce à 0 : grisée et non sélectionnable ; déjà choisie, elle reste décochable.
@@ -659,6 +678,102 @@ export function DimensionOptionGroups({
           </View>
         </View>
       ))}
+    </>
+  );
+}
+
+/**
+ * D-734 : visuel de la bande d'une famille — image 48 × 48 (Matériel, rectangles Figma exportés) ou carré de la couleur de fond de la
+ * famille (Spécialité, D-732).
+ */
+export type DimensionBandVisual = { readonly image: number } | { readonly color: string };
+
+/**
+ * Bande dépliée à l'ouverture (D-734 § 3 : « bande contenant un choix dépliée, sinon la première ») : première famille à bande dont une
+ * option est choisie, sinon la première famille à bande ; `null` : aucune famille à bande.
+ */
+export function initialExpandedBand(groups: readonly DimensionMenuGroup[], selected: ReadonlySet<string>, bands: Readonly<Record<string, DimensionBandVisual>>): string | null {
+  const banded = groups.filter((group) => bands[group.id] !== undefined);
+  return (banded.find((group) => group.options.some((option) => selected.has(option.id))) ?? banded[0])?.id ?? null;
+}
+
+/**
+ * D-734 (Hermann, 02/01/2027, Figma « Mouvement — Catalogue — Filtre actif — Menu Matériel en bandes illustrées (proposition) ») :
+ * « Filtres dont les valeurs sont regroupées (Matériel, Spécialité) : une bande par famille — cadre arrondi 12, fond #F4F5F8, 8 entre
+ * les bandes ; image 48 × 48 (coins 10) à gauche ; nom de la famille 15 Semi Bold ; 2e ligne 12 : sans choix, valeurs de la famille en
+ * gris #566173 séparées par « · », tronquées ; avec choix, valeurs choisies en bleu (Medium) ; chevron à droite. Toucher la bande la
+ * déplie : fond #EEF0FF, chevron vers le haut, pastilles existantes dessous (composant inchangé). Une seule bande dépliée à la fois. »
+ * Familles sans visuel (matériels créés par l'utilisateur, sans titre) : puces sans bande, après les bandes, comme avant.
+ */
+export function DimensionBandGroups({
+  groups,
+  selected,
+  onToggle,
+  bands,
+  testID,
+}: {
+  readonly groups: readonly DimensionMenuGroup[];
+  readonly selected: ReadonlySet<string>;
+  readonly onToggle: (id: string) => void;
+  readonly bands: Readonly<Record<string, DimensionBandVisual>>;
+  readonly testID: string;
+}) {
+  // Fixée à l'ouverture de la fenêtre ; ensuite, seul l'appui sur une bande la change.
+  const [expanded, setExpanded] = useState<string | null>(() => initialExpandedBand(groups, selected, bands));
+  const banded = groups.filter((group) => bands[group.id] !== undefined);
+  const others = groups.filter((group) => bands[group.id] === undefined);
+  return (
+    <>
+      <View style={styles.bands}>
+        {banded.map((group) => {
+          const visual = bands[group.id]!;
+          const open = expanded === group.id;
+          const chosen = group.options.filter((option) => selected.has(option.id)).map((option) => option.label);
+          const summary = (chosen.length > 0 ? chosen : group.options.map((option) => option.label)).join(" · ");
+          return (
+            <Reanimated.View
+              key={group.id}
+              layout={PILL_LAYOUT}
+              style={[styles.band, open ? styles.bandOpen : null]}
+              testID={`${testID}-band-${group.id}`}
+            >
+              <Pressable
+                onPress={() => setExpanded(open ? null : group.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`${group.label}, ${summary}`}
+                accessibilityState={{ expanded: open }}
+                style={styles.bandHeader}
+                testID={`${testID}-band-${group.id}-toggle`}
+              >
+                {"image" in visual ? (
+                  <Image source={visual.image} style={styles.bandVisual} contentFit="cover" accessible={false} testID={`${testID}-band-${group.id}-image`} />
+                ) : (
+                  <View style={[styles.bandVisual, { backgroundColor: visual.color }]} testID={`${testID}-band-${group.id}-color`} />
+                )}
+                <View style={styles.bandText}>
+                  <Text style={styles.bandTitle} numberOfLines={1} testID={`${testID}-band-${group.id}-title`}>
+                    {group.label}
+                  </Text>
+                  <Text
+                    style={[styles.bandSummary, chosen.length > 0 ? styles.bandSummaryChosen : null]}
+                    numberOfLines={1}
+                    testID={`${testID}-band-${group.id}-summary`}
+                  >
+                    {summary}
+                  </Text>
+                </View>
+                <Image source={open ? BAND_CHEVRON_UP : BAND_CHEVRON_DOWN} style={styles.bandChevron} accessible={false} />
+              </Pressable>
+              {open ? (
+                <Reanimated.View entering={FADE_ENTERING} style={styles.bandOptions} testID={`${testID}-band-${group.id}-options`}>
+                  <DimensionOptionGroups groups={[{ ...group, label: "" }]} selected={selected} onToggle={onToggle} rowGap={BAND_ROW_GAP} testID={testID} />
+                </Reanimated.View>
+              ) : null}
+            </Reanimated.View>
+          );
+        })}
+      </View>
+      {others.length > 0 ? <DimensionOptionGroups groups={others} selected={selected} onToggle={onToggle} testID={testID} /> : null}
     </>
   );
 }
@@ -725,6 +840,9 @@ export function DimensionMenu({
   footerLabel,
   footerAction,
   onlyFormats,
+  clearAction,
+  resultButton,
+  bands,
   onDismiss,
   testID,
 }: {
@@ -744,20 +862,33 @@ export function DimensionMenu({
   readonly footerAction: { readonly label: string; readonly onPress: () => void } | null;
   /** D-731 : menu Format — sous les puces, un trait puis la ligne « Uniquement ces formats » ; absent : aucune ligne. */
   readonly onlyFormats?: OnlyFormatsOption | null;
+  /**
+   * D-734 (Hermann, 02/01/2027) : fenêtre de filtre des catalogues — titre en question (17 Semi Bold, à gauche) et « Effacer » aligné à
+   * droite sur le titre, « visible seulement si un choix est fait dans ce filtre » (`null` : caché). Absent : titre centré d'avant.
+   */
+  readonly clearAction?: { readonly label: string; readonly onPress: () => void } | null;
+  /** D-734 § 5 : bouton pleine largeur « Voir les N … » à la place du pied ; absent ou `null` : aucun bouton. */
+  readonly resultButton?: { readonly label: string; readonly onPress: () => void } | null;
+  /** D-734 § 3 : familles présentées en bandes (visuel par identifiant de groupe) ; absent : groupes et puces d'avant. */
+  readonly bands?: Readonly<Record<string, DimensionBandVisual>>;
   readonly onDismiss: () => void;
   readonly testID: string;
 }) {
   const { width: windowWidth } = useWindowDimensions();
-  const hasFooter = footerLabel !== null || footerAction !== null;
+  const question = clearAction !== undefined;
+  const hasButton = resultButton !== undefined && resultButton !== null;
+  const hasFooter = footerLabel !== null || footerAction !== null || hasButton;
+  // Écart au-dessus du pied, hors de sa mise en page : 14 au-dessus du bouton de résultat (D-734, Figma), 12 au-dessus du pied d'avant.
+  const footerMargin = hasButton ? RESULT_MARGIN : FOOTER_MARGIN;
   // Hauteur sans défilement : contenu défilant + pied + liseré.
   const [contentHeight, setContentHeight] = useState<number | null>(null);
   const [footerHeight, setFooterHeight] = useState<number | null>(null);
-  const natural = contentHeight === null || (hasFooter && footerHeight === null) ? null : contentHeight + (hasFooter ? footerHeight! + FOOTER_MARGIN : 0) + 2 * MENU_BORDER;
+  const natural = contentHeight === null || (hasFooter && footerHeight === null) ? null : contentHeight + (hasFooter ? footerHeight! + footerMargin : 0) + 2 * MENU_BORDER;
   const placement = menuPlacement(anchor, natural ?? 0);
   const upward = natural !== null && placement.upward;
   const top = natural === null ? anchor.bottom + ARROW.height : placement.top;
   // Défilement seulement si le contenu dépasse encore la place du côté choisi.
-  const scrollMaxHeight = Math.max(0, placement.space - (hasFooter ? (footerHeight ?? 0) + FOOTER_MARGIN : 0) - 2 * MENU_BORDER);
+  const scrollMaxHeight = Math.max(0, placement.space - (hasFooter ? (footerHeight ?? 0) + footerMargin : 0) - 2 * MENU_BORDER);
   // Pointe sous (ou au-dessus) du centre de la pastille ; elle suit le défilement de la rangée sur le fil UI.
   const zero = useSharedValue(0);
   const scroll = anchor.scroll ?? zero;
@@ -784,21 +915,58 @@ export function DimensionMenu({
               brutalement »). [`bounces={false}` : arrêt net au bord — remplacé.] */}
           <ScrollView
             style={{ maxHeight: scrollMaxHeight }}
-            contentContainerStyle={styles.menuContent}
+            contentContainerStyle={[styles.menuContent, question ? styles.questionContent : null]}
             onContentSizeChange={(_width, height) => setContentHeight(height)}
             testID={`${testID}-scroll`}
           >
-            <Text style={styles.menuTitle} accessibilityRole="header" testID={`${testID}-title`}>
-              {title}
-            </Text>
-            <DimensionOptionGroups groups={groups} selected={selected} onToggle={onToggle} testID={testID} />
+            {question ? (
+              <View style={styles.questionRow}>
+                <Text style={styles.questionTitle} accessibilityRole="header" testID={`${testID}-title`}>
+                  {title}
+                </Text>
+                {clearAction === null ? null : (
+                  <Pressable
+                    onPress={clearAction.onPress}
+                    accessibilityRole="button"
+                    accessibilityLabel={clearAction.label}
+                    hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+                    testID={`${testID}-clear`}
+                  >
+                    <Text style={styles.questionClear}>{clearAction.label}</Text>
+                  </Pressable>
+                )}
+              </View>
+            ) : (
+              <Text style={styles.menuTitle} accessibilityRole="header" testID={`${testID}-title`}>
+                {title}
+              </Text>
+            )}
+            {bands === undefined ? (
+              <DimensionOptionGroups groups={groups} selected={selected} onToggle={onToggle} testID={testID} />
+            ) : (
+              <DimensionBandGroups groups={groups} selected={selected} onToggle={onToggle} bands={bands} testID={testID} />
+            )}
             {onlyFormats === undefined || onlyFormats === null ? null : (
               <View style={styles.onlyDivider}>
                 <OnlyFormatsSwitchRow option={onlyFormats} testID={`${testID}-only-formats`} />
               </View>
             )}
           </ScrollView>
-          {hasFooter ? (
+          {hasButton ? (
+            <View style={styles.resultZone} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)} testID={`${testID}-footer`}>
+              <Pressable
+                onPress={resultButton.onPress}
+                accessibilityRole="button"
+                accessibilityLabel={resultButton.label}
+                style={styles.resultButton}
+                testID={`${testID}-results`}
+              >
+                <Text style={styles.resultLabel} numberOfLines={1}>
+                  {resultButton.label}
+                </Text>
+              </Pressable>
+            </View>
+          ) : hasFooter ? (
             <View style={styles.footer} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)} testID={`${testID}-footer`}>
               <FooterCount label={footerLabel ?? ""} testID={`${testID}-count`} />
               {footerAction !== null ? (
@@ -1061,6 +1229,32 @@ const styles = StyleSheet.create({
   // Recette du 27/12/2026 (Hermann : « Centrer le titre de la modale famille de filtre »).
   menuTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.textPrimary, marginBottom: spacing[4], textAlign: "center" },
   group: { gap: spacing[6] },
+  // D-734 : titre en question à gauche, « Effacer » aligné à droite sur le titre.
+  // Figma `16528:31617` (fenêtre 370) : marges 12, titre à 16 du haut, bandes à 14 sous le titre (écart 8 + 6).
+  questionContent: { paddingHorizontal: spacing[12], paddingTop: spacing[16] },
+  questionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing[12], marginBottom: spacing[6] },
+  questionTitle: { flexShrink: 1, fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 17, color: colors.textPrimary },
+  questionClear: { fontFamily: "Inter_500Medium", fontWeight: "500", fontSize: 14, color: colors.primary },
+  // D-734 § 3 : bandes de famille (Figma `16528:31761` / `16528:31767`) — cadre 12, fond #F4F5F8 (dépliée #EEF0FF), 8 entre les bandes,
+  // marge intérieure 8, image 48 (coins 10), texte à 10 de l'image, chevron 14 à 12 du bord droit.
+  bands: { gap: spacing[8] },
+  band: { borderRadius: 12, backgroundColor: BAND_SURFACE, overflow: "hidden" },
+  bandOpen: { backgroundColor: BAND_OPEN_SURFACE },
+  bandHeader: { flexDirection: "row", alignItems: "center", padding: spacing[8] },
+  bandVisual: { width: 48, height: 48, borderRadius: 10, marginRight: spacing[10] },
+  bandText: { flex: 1, gap: 3 },
+  bandTitle: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: BAND_TITLE },
+  bandSummary: { fontFamily: "Inter_400Regular", fontWeight: "400", fontSize: 12, color: BAND_SUMMARY },
+  bandSummaryChosen: { fontFamily: "Inter_500Medium", fontWeight: "500", color: colors.primary },
+  // Résumé de 246 (66 → 312), chevron à 320, à 12 du bord droit.
+  bandChevron: { width: 14, height: 14, marginLeft: spacing[8], marginRight: spacing[4] },
+  // Puces à 9 sous l'en-tête de 64 (en-tête 8 + 1), 11 sous la dernière ligne (bande dépliée de 150 pour deux lignes).
+  bandOptions: { paddingHorizontal: spacing[8], paddingTop: 1, paddingBottom: 11 },
+  // D-734 § 5 : « bouton pleine largeur, fond #0508E5, 15 Semi Bold blanc, coins 22, hauteur 44 ».
+  // Figma : bouton 346 × 44 à 12 des bords, 14 sous la dernière bande et 14 au-dessus du bas de la fenêtre.
+  resultZone: { marginHorizontal: spacing[12], marginTop: RESULT_MARGIN, paddingBottom: spacing[14] },
+  resultButton: { height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing[12] },
+  resultLabel: { fontFamily: "Inter_600SemiBold", fontWeight: "600", fontSize: 15, color: colors.background },
   // Hermann, 27/12/2026 : « augmenter l'espace avant et après chaque titre de section de 4px » — avant 8 → 12, après 6 → 10.
   // Hermann, 27/12/2026 : « augmenter l'espace avant les noms de 6px, et après de 4px » — avant 12 → 18 (écart 8 + 10 ; sous le titre
   // du panneau 16 → 22), après 10 → 14 (écart 6 + 8). [Marges 4 / 4 — remplacées.]
