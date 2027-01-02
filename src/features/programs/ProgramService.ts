@@ -1233,6 +1233,33 @@ export class ProgramService {
     await this.deps.planning.refreshReminders();
   }
 
+  /**
+   * Hermann, 02/01/2027 (classe B) : « choisir « Aucun » dans Planifier est un geste différent — l'utilisateur sort la routine du programme
+   * pour la garder, et règle ses dates dans le même écran. Pas de suppression ni d'arrêt. » Enregistré par Planifier, après la routine.
+   * - « 2. Séances replanifiées non faites de la routine : supprimées. »
+   * - Routine jamais commencée (ni séance faite, ni séance replanifiée faite) : elle sort du programme (`detachRoutine`, inchangé).
+   * - « 1. Routine déjà commencée : ses séances faites restent comptées dans le programme. La routine y est terminée à la date du jour
+   *   et continue hors programme à partir de ce jour » — scission (`PlanningService.splitOutsideProgram`) : l'origine reste dans le
+   *   programme, terminée aujourd'hui ; une nouvelle routine sans programme la continue à partir de `continueFrom` (au plus tôt
+   *   aujourd'hui), paliers repris (`copyLevels`). Retourne l'identifiant de la suite, ou `null`.
+   */
+  async leaveProgram(routineId: string, continueFrom: LocalDate): Promise<string | null> {
+    const planning = this.deps.planning;
+    const replannedDone = await planning.deleteUnstartedReplacements(routineId);
+    if (!replannedDone && !(await planning.hasStartedOccurrence(routineId))) {
+      await this.detachRoutine(routineId);
+      return null;
+    }
+    const today = this.today();
+    const at = this.stamp();
+    await this.consolidateLevels([routineId], undefined, at);
+    const continuation = await planning.splitOutsideProgram(routineId, { from: continueFrom > today ? continueFrom : today, endOn: today, newId: this.deps.newId() });
+    if (continuation !== null && this.deps.levels !== undefined) await this.deps.levels.copyLevels(routineId, continuation.id, at);
+    await planning.refreshReminders();
+    this.notifyProgramsChanged();
+    return continuation?.id ?? null;
+  }
+
   async deletionPlan(programId: string): Promise<ProgramDeletionPlan | null> {
     const program = await this.deps.repository.get(programId);
     if (program === null) return null;

@@ -955,6 +955,36 @@ export class RoutineLevelService {
    * Recette du 17/12/2026 (autres remarques, a) : instantané des paliers des routines du programme à l'ouverture de sa modale, et
    * retour à cet instantané quand la modale est annulée. `null` : non pris en charge.
    */
+  /**
+   * Hermann, 02/01/2027 (programme changé pour « Aucun », routine commencée — scission) : la suite hors programme reprend les paliers
+   * de la routine d'origine — paliers, paramètres suivis et valeurs, natures, passages (palier actif conservé) et planification datée ;
+   * identifiants recréés (`<routine>:<identifiant d'origine>`). Sans palier : rien.
+   */
+  async copyLevels(fromRoutineId: string, toRoutineId: string, now: string): Promise<void> {
+    await this.dependencies.transaction(async (levels) => {
+      const state = await levels.load(fromRoutineId);
+      if (state.levels.length === 0) return;
+      const levelId = (id: string) => `${toRoutineId}:${id}`;
+      const parameterId = (id: string) => `${toRoutineId}:${id}`;
+      const values = new Map<string, ReadonlyMap<string, unknown>>();
+      for (const [level, byParameter] of state.values) values.set(levelId(level), new Map([...byParameter].map(([parameter, value]) => [parameterId(parameter), value] as const)));
+      await levels.saveMatrix(
+        toRoutineId,
+        {
+          levels: state.levels.map((level) => ({ ...level, id: levelId(level.id), routineId: toRoutineId })),
+          parameters: state.parameters.map((parameter) => ({ ...parameter, id: parameterId(parameter.id), routineId: toRoutineId })),
+          values,
+          ...(state.planningTracked === undefined ? {} : { planningTracked: state.planningTracked }),
+        },
+        now,
+      );
+      for (const nature of state.natures) await levels.setNature(toRoutineId, nature);
+      if (state.passages.length > 0) await levels.recordPassages(toRoutineId, state.passages.map((passage) => ({ ...passage, levelId: levelId(passage.levelId) })));
+      const schedule = await levels.schedule(fromRoutineId);
+      if (schedule.length > 0) await levels.setSchedule(toRoutineId, schedule);
+    });
+  }
+
   async snapshot(routineIds: readonly string[]): Promise<RoutineLevelsSnapshot | null> {
     return (await this.dependencies.levels.snapshot?.(routineIds)) ?? null;
   }

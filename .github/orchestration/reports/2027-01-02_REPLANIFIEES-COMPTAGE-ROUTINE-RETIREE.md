@@ -51,3 +51,13 @@ Voir le commit qui contient ce rapport sur `integration/fortime-programmes-20261
 - Tests : cas « Retirer » retirés (`ProgramScreens`, `routineRetiree.replanifiees`, `ProgramService`, `programLot2.bornage` passé sur `detachRoutine`, `programActiveCarousel.d721` rétabli) ; bouton « Terminer » vérifié ; `ProgramService` « p4-rattacher » : 6 créneaux retirés (la routine reste). Suites programmes + planification : 1 199 passés, 3 échecs — `ProgramCreationAbandon` (connu), `CalendarWeekScreen` recette 3 (échoue aussi avant ce lot), `ProgramService` (attendu, corrigé) ; reprise ciblée `ProgramService` + `ProgramScreens` + `routineRetiree` : 139/139. `tsc` propre ; eslint 0 erreur.
 - Documentation : registre et contrats d'écran déjà à jour sur la branche de documentation (autre session) ; patch du registre retiré (sans objet) ; patch de la spécification programme-catalogue préparé, non appliqué.
 - À vérifier sur iPhone : routine jamais commencée → Supprimer ; routine commencée → Terminer, séances faites sur la frise.
+
+## Complément du 02/01/2027 (3) — « Aucun » dans Planifier (Hermann)
+
+- Départ : `792fb7ed1` ; worktree temporaire.
+- `ProgramService.leaveProgram` remplace le détachement seul dans Planifier : séances replanifiées non faites supprimées ; routine jamais commencée détachée (inchangé) ; routine commencée : scission.
+- **Moyen de scission** : la routine d'origine (identifiant, séances faites, passages de paliers) reste dans le programme, terminée aujourd'hui ; une nouvelle routine sans programme la continue à partir de la date réglée (au plus tôt aujourd'hui), avec ses réglages, entrées recréées et paliers copiés (`copyLevels`). Limites : occurrences modifiées une à une non reprises ; séance déjà faite aujourd'hui exclue de la suite.
+- Écran : à « Aucun », échéances → dates réelles (existant) ; routine commencée : début déverrouillé, aujourd'hui par défaut.
+- Tests : `aucunPlanifier.scission` (4), `aucunPlanifier.paliers` (1), `PlanningScreen.integration` « Aucun » (échéances → dates modifiables), `programActiveCarousel.d721` (séance faite toujours comptée). Suites programmes + planification : 1 206 passés, 2 échecs déjà présents avant ce lot (`ProgramCreationAbandon`, `CalendarWeekScreen` recette 3). `tsc` propre ; eslint 0 erreur.
+- Documentation : patch registre préparé, non appliqué ; aucune formulation contraire dans les contrats.
+- Non automatisé : début déverrouillé d'une routine commencée dans l'écran (vérifié sur iPhone).

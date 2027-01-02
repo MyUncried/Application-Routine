@@ -1,0 +1,20 @@
+diff --git "a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md" "b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md"
+--- "a/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md"
++++ "b/docs/Specifications-fonctionnelles/07 – Registre des décisions de conception.md"
+@@ -3639,7 +3639,7 @@ Principe acté de PAL-09 (document indépendant v1.2, p. 11) confirmé par D-633
+ - Recouvrements : détection et signalement à la création et à toute modification des dates, de la fréquence ou de la composition (périodes, collisions d'occurrences d'une même séance de référence entre routines, exécutions historiques) ; ni suppression ni fusion automatiques ; maintien volontaire possible.
+ - Matrice des scénarios B01 à B24, dispositions remplacées, impacts Figma et points à valider : [KODJO — Bornage des routines d'un programme](../KODJO-Programme-bornage-routines-2026-12-10.md).
+ - Routine sans aucune date dans la période : « Modifier les dates » ouvre sa planification, dates bornées par le programme, et l'enregistrement la rattache ; ou « Annuler ». Hermann, 10/12/2026 : « ne peut-on pas dans le même mouvement demander et faire modifier les dates, puis accepter ? ».
+-- Routine détachée : elle garde ses paliers et son palier en cours ; un passage « à la transition de phase » devient manuel, faute de phases. Hermann, 10/12/2026 : « on garde les paliers ».
++- Routine détachée : elle garde ses paliers et son palier en cours ; un passage « à la transition de phase » devient manuel, faute de phases. Hermann, 10/12/2026 : « on garde les paliers ». [Complété le 02/01/2027 (Hermann, « Aucun » dans Planifier) : routine commencée — la suite hors programme reprend ses paliers et son palier en cours.]
+ - À CLARIFIER (propositions dans la matrice) : O1 programme raccourci ; O2 modification d'une routine au-delà du programme ; O3 seuil de collision ; O6 libellés.
+ - Remplace pour la cible : D-564, D-566, D-567, D-576 (complément « fin non bornée en modification »), D-583, D-587, RM-275 ; comportement implémenté inchangé jusqu'au lot concerné.
+ 
+@@ -3930,6 +3930,7 @@ Demande de Hermann du 14/12/2026 : « Quand on planifie une séance et qu'on l'a
+ - **Ancrage** : la date suit l'échéance choisie si celle-ci bouge (prolongation, changement de structure D-693, copie du programme D-696) ; ce n'est pas une date recopiée.
+ - **Borne** : une routine ne dépasse jamais la fin de son programme.
+ - **Hors programme** : rien ne change ; pas de contrôle segmenté.
++- **Programme changé pour « Aucun » dans Planifier** (Hermann, 02/01/2027, classe B) : « Non : choisir « Aucun » dans Planifier est un geste différent — l'utilisateur sort la routine du programme pour la garder, et règle ses dates dans le même écran. Pas de suppression ni d'arrêt. Précisions (Hermann, 02/01/2027, classe B) : 1. Routine déjà commencée : ses séances faites restent comptées dans le programme. La routine y est terminée à la date du jour et continue hors programme à partir de ce jour (scission ; moyen technique à ton choix, à signaler dans le compte rendu). 2. Séances replanifiées non faites de la routine : supprimées. 3. Échéances liées au programme (Début à une échéance, Fin du programme) : converties en dates fixes à la bascule sur « Aucun », lignes déverrouillées et modifiables avant enregistrement. » Choix technique (non normatif) : la routine d'origine reste dans le programme, terminée à la date du jour ; une nouvelle routine sans programme la continue, avec ses réglages et ses paliers. [Complète « Ancrage » : à la bascule sur « Aucun », la date n'est plus ancrée — elle devient la date réelle.]
+ - **Échéances proposées** : seulement celles qui tombent aujourd'hui ou plus tard ; une échéance de fin antérieure à l'échéance de début n'est pas proposée ; programme à phase unique : seulement « Début du programme » et « Fin du programme ».
+ - Figma : « P-Planifier une séance — Format en lignes, Fin à une échéance » (14826:26924) ; « … Début à une échéance » (14826:27085) ; « PROG 13f Créer un programme — Structure, dernier repos à une échéance » (14821:26963).
+ 

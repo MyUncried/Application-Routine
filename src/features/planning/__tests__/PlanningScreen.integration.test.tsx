@@ -1725,6 +1725,47 @@ describe("Recette du 23/11/2026 — programme d'une routine en modification", ()
     expect(takePlanningNotice()).toBeNull();
   });
 
+  // Hermann, 02/01/2027 (classe B, point 3) : « Échéances liées au programme (Début à une échéance, Fin du programme) : converties en
+  // dates fixes à la bascule sur « Aucun », lignes déverrouillées et modifiables avant enregistrement. »
+  it("« Aucun » (02/01/2027) : Début à une échéance et Fin du programme deviennent leurs dates réelles, modifiables ; routine non commencée gardée", async () => {
+    const genou = await program("Genou", START, "2030-08-31");
+    const created = await sessions.createStructured(input("Gainage"));
+    const saved = await planning.createRoutine({
+      name: "Gainage",
+      nameGenerated: true,
+      startDate: START,
+      time: "08:00",
+      repetition: { unit: "WEEK", every: 1, weekdays: [1], end: { kind: "UNTIL", date: "2030-08-31" } },
+      entries: [{ id: "e1", sessionId: created.id, frequency: EVERY_TIME }],
+      reminderMinutes: null,
+      programId: genou.id,
+      startMilestone: { kind: "PROGRAM_START" },
+      endMilestone: { kind: "PROGRAM_END" },
+    });
+    if (saved.status !== "SAVED") throw new Error(saved.status);
+    const routineId = saved.routine.id;
+    await renderWithPrograms({ routineId });
+    expect(rowText("planning-start-date", "Début du programme")).toBeTruthy();
+    expect(rowText("planning-until-row", "Fin du programme")).toBeTruthy();
+    chooseProgram(null);
+    // Dates réelles actuelles, « À une date » : calendriers ouverts par les lignes (déverrouillées).
+    expect(rowText("planning-start-date", /\d{4}$/)).toBeTruthy();
+    expect(rowText("planning-until-row", "31 août 2030")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("planning-start-date"));
+    expect(screen.getByTestId("planning-start-calendar")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("planning-start-date"));
+    chooseEndDate(new Date(2030, 8, 16, 12, 0));
+    fireEvent.press(screen.getByTestId("screen-header-validate"));
+    await flush();
+    if (screen.queryByTestId("planning-modify-confirm") !== null) fireEvent.press(screen.getByTestId("planning-modify-confirm"));
+    await flush();
+    const kept = await planning.getRoutine(routineId);
+    expect(kept).toMatchObject({ startDate: START, repetition: expect.objectContaining({ end: { kind: "UNTIL", date: "2030-09-16" } }) });
+    expect(kept?.programId ?? null).toBeNull();
+    expect(kept?.startMilestone ?? null).toBeNull();
+    expect(kept?.endMilestone ?? null).toBeNull();
+  });
+
   it("x17 / h, lot 2 (B03, B05) : seul le programme change — rattachement par la modale, sans confirmation de modification ; « Ajuster les dates » ramène la fin", async () => {
     const dos = await program("Dos", "2030-08-01", "2030-08-20");
     const routineId = await mondays();

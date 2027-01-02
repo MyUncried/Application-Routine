@@ -439,9 +439,10 @@ describe("D-721 — données lues par le service", () => {
     await finish("d1");
     await programs.finalizeExecution({ executionId: "d1", feeling: "GOOD", comment: null, painAfter: null });
     expect((await programs.carouselDetails(created)).feedbacks.map((item) => item.executionId)).toEqual(["d1"]);
-    // Programme changé pour « Aucun » dans Planifier (« Retirer » supprimé le 02/01/2027, Hermann).
-    await programs.detachRoutine(routineId);
-    expect((await programs.carouselDetails(created)).feedbacks).toEqual([]);
+    // Programme changé pour « Aucun » dans Planifier — Hermann, 02/01/2027 : « ses séances faites restent comptées dans le programme »
+    // (scission). [Routine détachée, séance faite hors du programme (`detachRoutine`) — remplacé.]
+    await programs.leaveProgram(routineId, programs.today());
+    expect((await programs.carouselDetails(created)).feedbacks.map((item) => item.executionId)).toEqual(["d1"]);
   });
 
   // D-717 (Hermann, 26/12/2026) : « Abandonner une séance du programme avec un ressenti : x augmente de 1 et le Ressenti montre sa colonne. »

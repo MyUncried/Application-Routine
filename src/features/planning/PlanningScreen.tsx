@@ -1079,7 +1079,10 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     const routineId = routineIdOf(mode);
     if (result.status !== "SAVED" || routineId === null) return result;
     if (programChanged && programs !== null) {
-      if (chosenProgramId === null || chosenProgramId === undefined) await programs.detachRoutine(routineId);
+      // Hermann, 02/01/2027 (classe B) : « Aucun » sort la routine du programme pour la garder — séances replanifiées non faites
+      // supprimées ; routine commencée : scission, suite hors programme à partir de la date réglée (`leaveProgram`). [Détachement seul
+      // (`detachRoutine`) — remplacé.]
+      if (chosenProgramId === null || chosenProgramId === undefined) await programs.leaveProgram(routineId, form?.startDate ?? todayLocal());
       else await programs.attachRoutine(routineId, chosenProgramId);
     }
     const periodProgram = selectedProgram;
@@ -1299,7 +1302,13 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
     setChosenProgramId(id);
     setOpenRow(null);
     // D-698 : les échéances d'un autre programme ne s'appliquent pas ; les dates restent (création : défaut du nouveau programme).
-    if (id !== (selectedProgram?.id ?? null)) update({ startMilestone: null, endMilestone: null });
+    // Hermann, 02/01/2027 (classe B, point 3) : « Échéances liées au programme (Début à une échéance, Fin du programme) : converties en
+    // dates fixes à la bascule sur « Aucun », lignes déverrouillées et modifiables avant enregistrement » — les dates réelles actuelles
+    // restent ; routine commencée : la suite hors programme commence au plus tôt aujourd'hui (début déverrouillé, `startLocked`).
+    if (id !== (selectedProgram?.id ?? null)) {
+      const leavingStarted = id === null && mode.kind === "edit" && startedOn != null && routineProgramId != null;
+      update(leavingStarted && form !== null && form.startDate < todayLocal() ? { startMilestone: null, endMilestone: null, startDate: todayLocal() } : { startMilestone: null, endMilestone: null });
+    }
   };
 
   /**
@@ -1444,7 +1453,9 @@ export function PlanningScreen({ params }: { readonly params: Params }) {
   };
   const cycleEdit = shownCycle !== null;
   // D-706 : début verrouillé (modification d'une routine commencée). D-719 : en cycle, Début est une position, toujours modifiable.
-  const startLocked = !cycleMode && mode.kind === "edit" && startedOn != null;
+  // Hermann, 02/01/2027 : routine commencée qui sort du programme (« Aucun ») — début de la suite hors programme modifiable.
+  const leavingProgram = mode.kind === "edit" && chosenProgramId === null && routineProgramId != null;
+  const startLocked = !cycleMode && mode.kind === "edit" && startedOn != null && !leavingProgram;
   const startFollows = milestonesShown && !cycleMode && !startLocked && form.startMilestone !== null;
   const endFollows = milestonesShown && form.repetitionOn && form.endMilestone !== null;
   const milestoneLabel = (milestone: ProgramMilestone) => milestoneText(milestone, milestoneContext?.phases ?? []);

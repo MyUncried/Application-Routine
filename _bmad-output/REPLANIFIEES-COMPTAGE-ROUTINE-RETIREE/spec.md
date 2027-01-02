@@ -26,6 +26,21 @@ Pas de test de migration, pas de contrôle du rendu. »
 
 [La réponse 1 ci-dessus (« Retirer » : même traitement que « Supprimer / Terminer ») est remplacée par cette décision.]
 
+## « Aucun » dans Planifier (Hermann, 02/01/2027)
+
+« Non : choisir « Aucun » dans Planifier est un geste différent — l'utilisateur sort la routine du programme pour la garder, et règle ses dates dans le même écran. Pas de suppression ni d'arrêt. Précisions (Hermann, 02/01/2027, classe B) :
+1. Routine déjà commencée : ses séances faites restent comptées dans le programme. La routine y est terminée à la date du jour et continue hors programme à partir de ce jour (scission ; moyen technique à ton choix, à signaler dans le compte rendu).
+2. Séances replanifiées non faites de la routine : supprimées.
+3. Échéances liées au programme (Début à une échéance, Fin du programme) : converties en dates fixes à la bascule sur « Aucun », lignes déverrouillées et modifiables avant enregistrement. »
+
+Mise en œuvre (`ProgramService.leaveProgram`, appelé par Planifier après l'enregistrement de la routine) :
+- séances replanifiées non faites supprimées (`PlanningService.deleteUnstartedReplacements`) ;
+- routine jamais commencée (ni séance faite, ni séance replanifiée faite) : elle sort du programme, sans suppression ni arrêt (`detachRoutine`, inchangé) ;
+- routine commencée — **scission** (choix technique, classe D) : la routine d'origine garde son identifiant, ses séances faites et ses passages de paliers ; elle reste dans le programme, terminée à la date du jour (même règle que « Terminer ») — sa ligne de frise va de son début à aujourd'hui. Une **nouvelle routine sans programme** (`splitOutsideProgram`) reprend ses réglages enregistrés (séances, heure, répétition, fin, rappel) à partir de la date de début réglée dans l'écran (au plus tôt aujourd'hui), ainsi que ses paliers et son palier en cours (`RoutineLevelService.copyLevels`). Créneaux à venir supprimés gardés supprimés ; créneau déjà fait aujourd'hui exclu de la suite (pas de doublon) ; occurrences modifiées une à une non reprises ; routine sans répétition : pas de suite ;
+- à la bascule sur « Aucun » : échéances effacées, les dates réelles actuelles restent (existant, D-698 « dates restent ») ; routine commencée : la date de début devient modifiable (au plus tôt aujourd'hui, valeur initiale aujourd'hui) — c'est le début de la suite. Rien n'est écrit avant « Enregistrer » ; la croix n'enregistre rien.
+
+Documentation : complément de D-698 (texte de Hermann) et annotation de la règle « Routine détachée … garde ses paliers » (D-699) — patch `registre-aucun-planifier.patch`, **préparé, non appliqué** ; `git apply --cached --check` OK sur un index temporaire depuis `origin/docs/programmes-paliers-reconciliation-20261210` (contrôler depuis le blob commité : la copie de travail passe en CRLF). Contrats d'écran (ch. 13) et DSF : aucune formulation contraire trouvée (recherche ciblée « Aucun », « détach », « retire du programme »).
+
 ## Règles appliquées
 
 - Plan du programme (`programPlanModel.buildProgramPlan`) : la séance manquée d'un créneau remplacé par une séance replanifiée non supprimée est marquée `replaced` — toujours affichée, jamais comptée (décompte de la frise : phase, routine ; liste : séances par semaine et volumes, `planDescription`). La séance replanifiée est comptée à son jour, y compris dans le décompte de sa routine d'origine. Séance replanifiée supprimée (routine ponctuelle supprimée ou séance « Supprimée ») : la manquée recompte.

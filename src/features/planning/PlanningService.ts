@@ -1154,6 +1154,65 @@ export class PlanningService {
   }
 
   /**
+   * Hermann, 02/01/2027 (classe B, programme changé pour « Aucun » dans Planifier) : « 2. Séances replanifiées non faites de la routine :
+   * supprimées. » Routines ponctuelles qui remplacent un de ses créneaux (D-721) sans séance commencée : supprimées. Retourne `true` s'il
+   * reste une séance replanifiée faite.
+   */
+  async deleteUnstartedReplacements(routineId: string): Promise<boolean> {
+    const isStarted = await this.startedTest();
+    let startedLeft = false;
+    for (const item of (await this.deps.repository.list()).filter((candidate) => candidate.id !== routineId && candidate.replacesSlot?.routineId === routineId)) {
+      if (routineOccurrences(await this.frozen(item), isStarted).some((occurrence) => occurrence.started)) startedLeft = true;
+      else await this.deps.repository.delete(item.id);
+    }
+    return startedLeft;
+  }
+
+  /** Au moins une séance commencée (réalisée) de la routine. */
+  async hasStartedOccurrence(routineId: string): Promise<boolean> {
+    const stored = await this.deps.repository.get(routineId);
+    if (stored === null) return false;
+    return routineOccurrences(await this.frozen(stored), await this.startedTest()).some((occurrence) => occurrence.started);
+  }
+
+  /**
+   * Hermann, 02/01/2027 (classe B) : « 1. Routine déjà commencée : ses séances faites restent comptées dans le programme. La routine y est
+   * terminée à la date du jour et continue hors programme à partir de ce jour (scission ; moyen technique à ton choix […]). »
+   * Scission retenue : la routine d'origine (même identifiant, séances réalisées et passages de paliers) reste dans le programme,
+   * terminée à `endOn` (règle de « Terminer », `deleteRoutine`) ; une nouvelle routine (`newId`), sans programme, reprend ses réglages
+   * enregistrés à partir de `from` — créneaux supprimés à venir gardés supprimés, créneau déjà commencé du même jour exclu (pas de
+   * doublon), occurrences modifiées une à une non reprises, entrées recréées. Routine sans répétition : pas de suite. Retourne la nouvelle routine.
+   */
+  async splitOutsideProgram(routineId: string, options: { readonly from: LocalDate; readonly endOn: LocalDate; readonly newId: string }): Promise<Routine | null> {
+    const stored = await this.deps.repository.get(routineId);
+    if (stored === null) return null;
+    const isStarted = await this.startedTest();
+    const startedKeys = routineOccurrences(await this.frozen(stored), isStarted)
+      .filter((occurrence) => occurrence.started && occurrence.key.slice(0, 10) >= options.from)
+      .map((occurrence) => occurrence.key);
+    let continuation: Routine | null = null;
+    if (stored.repetition !== null && (stored.repetition.end.kind !== "UNTIL" || stored.repetition.end.date >= options.from)) {
+      const { startMilestone: _start, endMilestone: _end, replacesSlot: _replaces, cycleWindow: _cycle, deload: _deload, overrides: _overrides, archivedAt: _archived, ...rest } = stored;
+      const at = this.deps.now().toISOString();
+      continuation = {
+        ...rest,
+        id: options.newId,
+        programId: null,
+        startDate: options.from,
+        // Entrées recréées (identifiants uniques), mêmes séances et fréquences.
+        entries: stored.entries.map((entry) => ({ ...entry, id: `${options.newId}:${entry.id}` })),
+        exclusions: [...new Set([...stored.exclusions.filter((key) => key.slice(0, 10) >= options.from), ...startedKeys])],
+        createdAt: at,
+        updatedAt: at,
+      };
+      await this.deps.repository.save(continuation);
+    }
+    // Séance replanifiée faite : l'origine est commencée (gardée, terminée), comme pour « Terminer ».
+    await this.deleteRoutine(routineId, { endOn: options.endOn, withReplacements: true });
+    return continuation;
+  }
+
+  /**
    * D-718 (registre ch. 07 ; Hermann, 27/12/2026 : « si l'archivage touche au moins une routine (de programme ou non), une confirmation
    * native nomme chaque routine concernée et ce qui lui arrive (« terminée » ou « continue sans <séance> ») ») : routines actives dont une
    * entrée porte la séance. `ends` : plus aucune autre séance active (routine à séance unique, ou parcours dont toutes les séances
