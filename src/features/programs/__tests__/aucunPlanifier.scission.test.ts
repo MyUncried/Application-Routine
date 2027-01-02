@@ -125,6 +125,54 @@ describe("« Aucun » dans Planifier : la routine sort du programme (Hermann, 02
     expect(continuation?.entries.map((entry) => entry.sessionId)).toEqual(["s-a"]);
   });
 
+  // Hermann, 02/01/2027 : « Si tu avais modifié une séance à venir pour un seul jour (heure ou contenu), faut-il que la routine hors
+  // programme reprenne cette modification ? » → « oui ».
+  it("séance à venir modifiée pour un seul jour : la suite reprend la modification ; l'origine terminée ne la garde pas", async () => {
+    const originId = await origin();
+    linked = [execution(originId, "2030-08-05T08:00", 5)];
+    now = at(14, 12);
+    const changed = await planning.updateOccurrence(originId, "2030-08-17T08:00", {
+      date: "2030-08-17",
+      time: "18:30",
+      sessions: [{ sessionId: "s-a", entryId: "e-a", origin: "ROUTINE", active: true }],
+      reminderMinutes: null,
+    });
+    expect(changed.status).toBe("SAVED");
+    const continuationId = await programs.leaveProgram(originId, "2030-08-14");
+    const continuation = await planning.getRoutine(continuationId!);
+    const moved = (continuation?.overrides ?? []).find((item) => item.key === "2030-08-17T08:00");
+    expect(moved).toMatchObject({ time: "18:30", startedAt: null });
+    // Séances inchangées : elles suivent la routine (groupe non modifié).
+    expect(moved?.sessions ?? null).toBeNull();
+    // L'origine ne garde que la séance faite (figée), pas la modification reprise.
+    expect(((await planning.getRoutine(originId))?.overrides ?? []).map((item) => item.key)).toEqual(["2030-08-05T08:00"]);
+    const slot = (await planning.rangeOccurrences("2030-08-17", "2030-08-17", () => true)).filter((item) => item.key === "2030-08-17T08:00");
+    expect(slot.map((item) => [item.routineId, item.time])).toEqual([[continuationId, "18:30"]]);
+  });
+
+  // Hermann, 02/01/2027 : « une routine sans répétition n'a pas de séances à venir, ou tout au plus l'unique séance planifiée. Donc elle
+  // reste hors programme. »
+  it("routine sans répétition, séance à venir : elle sort du programme avec sa séance, sans scission", async () => {
+    const created = await planning.createRoutine({ name: "Genou", startDate: "2030-08-18", time: "08:00", repetition: null, entries: [{ id: "e-p", sessionId: "s-a", frequency: EVERY_TIME }], programId: "p1" });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    now = at(14, 12);
+    expect(await programs.leaveProgram(created.routine.id, "2030-08-14")).toBeNull();
+    const kept = await planning.getRoutine(created.routine.id);
+    expect(kept?.programId ?? null).toBeNull();
+    expect(kept?.startDate).toBe("2030-08-18");
+  });
+
+  it("routine sans répétition, séance faite [interprétation : rien à venir] : aucune suite, elle reste comptée dans le programme", async () => {
+    const created = await planning.createRoutine({ name: "Genou", startDate: "2030-08-10", time: "08:00", repetition: null, entries: [{ id: "e-p", sessionId: "s-a", frequency: EVERY_TIME }], programId: "p1" });
+    if (created.status !== "SAVED") throw new Error(created.status);
+    linked = [execution(created.routine.id, "2030-08-10T08:00", 10)];
+    now = at(14, 12);
+    const before = (await planning.listRoutines()).length;
+    expect(await programs.leaveProgram(created.routine.id, "2030-08-14")).toBeNull();
+    expect((await planning.getRoutine(created.routine.id))?.programId).toBe("p1");
+    expect((await planning.listRoutines()).length).toBe(before);
+  });
+
   it("séance faite aujourd'hui : la suite n'a pas de second créneau le même jour", async () => {
     const originId = await origin();
     linked = [execution(originId, "2030-08-14T08:00", 14)];

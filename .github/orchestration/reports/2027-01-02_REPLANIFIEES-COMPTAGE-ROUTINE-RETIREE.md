@@ -61,3 +61,11 @@ Voir le commit qui contient ce rapport sur `integration/fortime-programmes-20261
 - Tests : `aucunPlanifier.scission` (4), `aucunPlanifier.paliers` (1), `PlanningScreen.integration` « Aucun » (échéances → dates modifiables), `programActiveCarousel.d721` (séance faite toujours comptée). Suites programmes + planification : 1 206 passés, 2 échecs déjà présents avant ce lot (`ProgramCreationAbandon`, `CalendarWeekScreen` recette 3). `tsc` propre ; eslint 0 erreur.
 - Documentation : patch registre préparé, non appliqué ; aucune formulation contraire dans les contrats.
 - Non automatisé : début déverrouillé d'une routine commencée dans l'écran (vérifié sur iPhone).
+
+## Complément du 02/01/2027 (4) — limites de la scission « Aucun » (réponses de Hermann)
+
+- Départ : `d4e77a8f2` ; worktree temporaire.
+- Séances à venir modifiées une à une (heure, contenu) : reprises par la suite hors programme (rang recalculé, entrées renvoyées) ; l'origine terminée ne garde que ses séances commencées.
+- Routine sans répétition : jamais scindée. Séance à venir : sort du programme avec elle. Séance faite — **interprétation** : rien à venir, aucune suite, elle reste comptée dans le programme.
+- Tests : `aucunPlanifier.scission` 8 cas (3 nouveaux), `aucunPlanifier.paliers`. Suites programmes + planification : 1 210 passés, 1 échec déjà présent (`ProgramCreationAbandon`). `tsc` propre ; eslint 0 erreur.
+- À vérifier sur iPhone : séance modifiée pour un jour, reprise par la routine hors programme.

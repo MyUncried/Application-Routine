@@ -1246,7 +1246,16 @@ export class ProgramService {
   async leaveProgram(routineId: string, continueFrom: LocalDate): Promise<string | null> {
     const planning = this.deps.planning;
     const replannedDone = await planning.deleteUnstartedReplacements(routineId);
-    if (!replannedDone && !(await planning.hasStartedOccurrence(routineId))) {
+    const started = await planning.hasStartedOccurrence(routineId);
+    // Hermann, 02/01/2027 : « une routine sans répétition n'a pas de séances à venir, ou tout au plus l'unique séance planifiée. Donc elle
+    // reste hors programme. » Jamais scindée : séance à venir — elle sort du programme avec elle ; séance faite [interprétation : rien
+    // n'est à venir] — aucune suite, elle reste comptée dans le programme (point 1).
+    const routine = await planning.getRoutine(routineId);
+    if (routine !== null && routine.repetition === null) {
+      if (!started) await this.detachRoutine(routineId);
+      return null;
+    }
+    if (!replannedDone && !started) {
       await this.detachRoutine(routineId);
       return null;
     }

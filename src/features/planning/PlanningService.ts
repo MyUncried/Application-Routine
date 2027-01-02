@@ -1181,7 +1181,11 @@ export class PlanningService {
    * Scission retenue : la routine d'origine (même identifiant, séances réalisées et passages de paliers) reste dans le programme,
    * terminée à `endOn` (règle de « Terminer », `deleteRoutine`) ; une nouvelle routine (`newId`), sans programme, reprend ses réglages
    * enregistrés à partir de `from` — créneaux supprimés à venir gardés supprimés, créneau déjà commencé du même jour exclu (pas de
-   * doublon), occurrences modifiées une à une non reprises, entrées recréées. Routine sans répétition : pas de suite. Retourne la nouvelle routine.
+   * doublon), entrées recréées. Hermann, 02/01/2027 (« Si tu avais modifié une séance à venir pour un seul jour (heure ou contenu),
+   * faut-il que la routine hors programme reprenne cette modification ? » → « oui ») : les séances à venir modifiées une à une (non
+   * commencées, à partir de `from`) passent à la suite ; l'origine terminée ne les garde pas (`deleteRoutine` ne garde que les
+   * commencées). [Occurrences modifiées une à une non reprises — remplacé.] Routine sans répétition : jamais scindée (`leaveProgram`).
+   * Retourne la nouvelle routine.
    */
   async splitOutsideProgram(routineId: string, options: { readonly from: LocalDate; readonly endOn: LocalDate; readonly newId: string }): Promise<Routine | null> {
     const stored = await this.deps.repository.get(routineId);
@@ -1190,6 +1194,7 @@ export class PlanningService {
     const startedKeys = routineOccurrences(await this.frozen(stored), isStarted)
       .filter((occurrence) => occurrence.started && occurrence.key.slice(0, 10) >= options.from)
       .map((occurrence) => occurrence.key);
+    const entryId = (id: string) => `${options.newId}:${id}`;
     let continuation: Routine | null = null;
     if (stored.repetition !== null && (stored.repetition.end.kind !== "UNTIL" || stored.repetition.end.date >= options.from)) {
       const { startMilestone: _start, endMilestone: _end, replacesSlot: _replaces, cycleWindow: _cycle, deload: _deload, overrides: _overrides, archivedAt: _archived, ...rest } = stored;
@@ -1200,11 +1205,21 @@ export class PlanningService {
         programId: null,
         startDate: options.from,
         // Entrées recréées (identifiants uniques), mêmes séances et fréquences.
-        entries: stored.entries.map((entry) => ({ ...entry, id: `${options.newId}:${entry.id}` })),
+        entries: stored.entries.map((entry) => ({ ...entry, id: entryId(entry.id) })),
         exclusions: [...new Set([...stored.exclusions.filter((key) => key.slice(0, 10) >= options.from), ...startedKeys])],
         createdAt: at,
         updatedAt: at,
       };
+      // Séances à venir modifiées une à une : reprises, rang recalculé dans la suite, entrées renvoyées vers celles de la suite.
+      const ranks = new Map(routineOccurrences(continuation).map((occurrence) => [occurrence.key, occurrence.index] as const));
+      const moved = (stored.overrides ?? [])
+        .filter((item) => item.startedAt === null && item.key.slice(0, 10) >= options.from && (item.added === true || ranks.has(item.key)))
+        .map((item) => ({
+          ...item,
+          index: ranks.get(item.key) ?? item.index,
+          sessions: item.sessions === null ? null : item.sessions.map((session) => (session.entryId === null ? session : { ...session, entryId: entryId(session.entryId) })),
+        }));
+      if (moved.length > 0) continuation = { ...continuation, overrides: moved };
       await this.deps.repository.save(continuation);
     }
     // Séance replanifiée faite : l'origine est commencée (gardée, terminée), comme pour « Terminer ».
