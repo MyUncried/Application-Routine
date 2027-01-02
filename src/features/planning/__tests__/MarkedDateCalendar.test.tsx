@@ -27,6 +27,15 @@ describe("MarkedDateCalendar (D-721, 01/01/2027)", () => {
     expect(onChange).toHaveBeenCalledWith("2027-01-07");
   });
 
+  it("test 964 : calendrier plus haut que son cadre → réduit d'un bloc jusqu'à la hauteur du cadre", () => {
+    render(<MarkedDateCalendarWith native={KodjoCalendarStub} value="2027-01-02" minimum="2027-01-02" visibleDate="2026-11-20" markedDate="2026-11-20" width={300} height={324} onChange={() => undefined} testID="cal" />);
+    expect(screen.getByTestId("cal").props.naturalWidth).toBe(360);
+    act(() => screen.getByTestId("cal").props.onMeasure({ nativeEvent: { height: 405 } }));
+    expect(screen.getByTestId("cal").props.naturalWidth).toBe(450);
+    act(() => screen.getByTestId("cal").props.onMeasure({ nativeEvent: { height: 324 } }));
+    expect(screen.getByTestId("cal").props.naturalWidth).toBe(450);
+  });
+
   it("module natif absent : calendrier de la ligne Début (DatePicker), sans marque", () => {
     render(<MarkedDateCalendarWith native={null} value="2027-01-01" minimum="2027-01-01" visibleDate="2026-12-28" markedDate="2026-12-28" width={300} height={280} onChange={() => undefined} testID="cal" />);
     const view = screen.getByTestId("cal");

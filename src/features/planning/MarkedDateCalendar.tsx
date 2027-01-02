@@ -27,7 +27,9 @@ type NativeProps = {
   readonly minimumDate: LocalDate | null;
   readonly tintColor: string;
   readonly textSize?: "xSmall" | "small" | "medium" | "large";
+  readonly naturalWidth?: number;
   readonly onPressDate: (event: { readonly nativeEvent: { readonly date: string } }) => void;
+  readonly onMeasure?: (event: { readonly nativeEvent: { readonly height: number } }) => void;
   readonly style?: ViewStyle;
   readonly testID?: string;
 };
@@ -76,6 +78,11 @@ export function MarkedDateCalendarWith({
   testID,
 }: Props & { readonly native: ComponentType<NativeProps> | null }) {
   const [mount, setMount] = useState(0);
+  // Test 964 (Hermann, 02/01/2027 : « le calendrier s'ouvre mais avec des dates qui manquent » ; « les lignes ne sont pas à la bonne
+  // hauteur ») : à sa taille naturelle, UICalendarView dépassait le cadre (semaines trop espacées, dernières semaines coupées).
+  // Réduction d'un bloc, propre à la vue native (`naturalWidth`, D-563) : la hauteur mesurée (`onMeasure`) est ramenée à celle du
+  // calendrier de la ligne Début ; chiffres et espacements diminuent ensemble.
+  const [naturalWidth, setNaturalWidth] = useState(NATURAL_WIDTH);
   if (NativeView === null) {
     return <DateCalendar value={value} minimum={minimum} {...(maximum === undefined ? {} : { maximum })} width={width} height={height} compact onChange={onChange} testID={testID} />;
   }
@@ -90,6 +97,11 @@ export function MarkedDateCalendarWith({
         minimumDate={minimum}
         tintColor={colors.primary}
         textSize="small"
+        naturalWidth={naturalWidth}
+        onMeasure={({ nativeEvent }) => {
+          if (nativeEvent.height <= height) return;
+          setNaturalWidth((current) => Math.ceil((current * nativeEvent.height) / height));
+        }}
         onPressDate={({ nativeEvent }) => {
           const date = nativeEvent.date as LocalDate;
           // Hors bornes (application sans `minimumDate`) : refusée, sélection rétablie.
@@ -105,6 +117,9 @@ export function MarkedDateCalendarWith({
     </View>
   );
 }
+
+/** Largeur de disposition par défaut de la vue native (`KodjoCalendarView.naturalWidth`). */
+const NATURAL_WIDTH = 360;
 
 const styles = StyleSheet.create({
   frame: { alignSelf: "center", overflow: "hidden" },
