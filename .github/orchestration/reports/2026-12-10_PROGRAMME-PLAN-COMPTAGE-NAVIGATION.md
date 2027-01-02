@@ -285,3 +285,4 @@ Communiqués dans le compte rendu de livraison.
 - 2027-01-01 : écran Adhérence — verdict en tête, lignes Par routine sans navigation (D-728, DSF § 10). Figma « Programme · Suivi — Adhérence (proposition) ». Classe B.
 - 2027-01-01 : séances manquées traitées dans Adhérence › Par routine (Ignorer, Replanifier, Faire maintenant) ; Programme › Par routine en lecture seule (D-721, D-728, DSF § 5 et § 10). Classe B.
 - 2027-01-01 : écran de fin d'une séance partielle — une seule question de raison pour tous les exercices écourtés (D-733). Classe B.
+- 2027-01-02 : comptage des séances replanifiées à la place des manquées ; routine retirée/supprimée/terminée : séances replanifiées non faites supprimées, ligne de frise depuis la date de début (D-721). Classe B.
