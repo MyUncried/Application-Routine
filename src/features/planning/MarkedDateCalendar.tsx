@@ -96,7 +96,8 @@ export function MarkedDateCalendarWith({
         markedColor={colors.danger}
         minimumDate={minimum}
         tintColor={colors.primary}
-        textSize="small"
+        // Taille de texte validée à la recette du 23/11/2026 (calendrier de période, rangs resserrés : RECETTE-PROG-2311).
+        textSize="xSmall"
         naturalWidth={naturalWidth}
         onMeasure={({ nativeEvent }) => {
           if (nativeEvent.height <= height) return;
