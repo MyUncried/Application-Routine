@@ -305,6 +305,7 @@ export const planning = {
     // D-698 (Hermann, 14/12/2026) : début et fin d'une routine rattachée « À une date » ou « À une échéance » du programme.
     boundDate: "À une date",
     boundMilestone: "À une échéance",
+    missedOn: "Séance manquée le {date}",
     milestone: "Échéance",
     milestoneWheel: "Échéance du programme",
     milestoneProgramStart: "Début du programme",

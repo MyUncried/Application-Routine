@@ -1332,6 +1332,9 @@ describe("Planifier depuis un programme (PROG-CAT-01)", () => {
     await flush();
     expect(within(screen.getByTestId("planning-program")).getByText("Genou")).toBeTruthy();
     expect(synthesis()).toMatch(/ le 10 août 2030, à 8h$/);
+    // Hermann, 02/01/2027 (test 964, option 1) : date du créneau manqué écrite au-dessus du calendrier de Début.
+    await act(async () => fireEvent.press(screen.getByTestId("planning-start-date")));
+    expect(screen.getByTestId("planning-start-missed-date").props.children).toBe("Séance manquée le dim. 4 août");
     await save();
     const [routine] = await planning.listRoutines();
     expect(routine).toMatchObject({ programId: "prog-1", repetition: null, replacesSlot: slot, entries: [expect.objectContaining({ sessionId: created.id })] });
